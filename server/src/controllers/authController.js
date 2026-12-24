@@ -3,7 +3,6 @@ const jwt = require("jsonwebtoken");
 const config = require("../config/config");
 
 exports.register = async (req, res) => {
-  console.log('Request body:', req.body);
   try {
     const { username, password, name, email, bio, avatar } = req.body;
     const existingUser = await User.findOne({ where: { username } });
@@ -14,12 +13,14 @@ exports.register = async (req, res) => {
 
     res.status(201).json({ user: { id: user.id, username: user.username, name: user.name, email: user.email, bio: user.bio, avatar: user.avatar }, token });
   } catch (error) {
-    res.status(500).json({ message: "Error registering user", error });
+    // The raw error holds the SQL values, including the password hash: never log or send it.
+    // Its message can quote submitted values too, so log only the kind of error.
+    console.error("Register error:", error.name, error.original?.code);
+    res.status(500).json({ message: "Error registering user" });
   }
 };
 
 exports.login = async (req, res) => {
-  console.log('Request body:', req.body);
   try {
     const { email, password } = req.body;
     const user = await User.findOne({ where: { email} });
@@ -33,7 +34,7 @@ exports.login = async (req, res) => {
     
     res.json({ user: { id: user.id, username: user.username, name: user.name, email: user.email, bio: user.bio, avatar: user.avatar }, token });
   } catch (error) {
-    console.error("Login error:", error);
-    res.status(500).json({ message: "Error logging in", error });
+    console.error("Login error:", error.name, error.original?.code);
+    res.status(500).json({ message: "Error logging in" });
   }
 };

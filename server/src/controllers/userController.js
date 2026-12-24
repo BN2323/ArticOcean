@@ -53,7 +53,6 @@ exports.getProfile = async (req, res) => {
       delete article.likers;
       delete article.bookmarkers;
     });
-    console.log("Profile fetched:", userJSON);
     res.json(userJSON);
 
   } catch (error) {
@@ -112,7 +111,6 @@ exports.getMyProfile = async (req, res) => {
       delete article.likers;
       delete article.bookmarkers; // remove only if present
     });
-    console.log("Profile fetched:", userJSON);
     res.json(userJSON);
 
   } catch (error) {

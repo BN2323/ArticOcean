@@ -41,13 +41,13 @@ exports.createArticle = async (req, res) => {
 
     res.status(201).json(article);
   } catch (error) {
-    console.error(error);
+    // The raw error can hold the article body, so log only what kind of error it was.
+    console.error("Error creating article:", error.name, error.original?.code ?? error.code ?? error.http_code);
     res.status(500).json({ message: "Error creating article", error });
   }
 };
 
 exports.getArticle = async (req, res) => {
-  console.log('body' , req.body);
   try {
     console.log("Fetching article with ID:", req.params.id);
     console.log("Current user ID:", req.user?.id);
@@ -74,7 +74,7 @@ exports.getArticle = async (req, res) => {
           model: User,
           as: "likers", // users who liked
           required: false,
-          // attributes: [],
+          attributes: ["id"],
           through: {
             attributes: ["id"],
           },
@@ -83,15 +83,13 @@ exports.getArticle = async (req, res) => {
           model: User,
           as: "bookmarkers", // users who bookmarked
           required: false,
-          // attributes: [],
+          attributes: ["id"],
           through: {
             attributes: ["id"],
           },
         },
       ],
     });
-
-    console.log("Article fetched:", article ? article.toJSON() : "Not found");
 
     if (!article) return res.status(404).json({ message: "Article not found" });
 

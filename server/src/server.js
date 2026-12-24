@@ -32,6 +32,14 @@ app.use('/api/cloudinary', uploadRoute);
 
 app.get("/", (req, res) => res.send("API Running"));
 
+// Express's default handler logs the raw error, and a JSON parse error quotes the request body.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status || 500;
+  console.error("Request error:", status, err.type || err.name);
+  res.status(status).json({ message: status < 500 ? "Invalid request" : "Server error" });
+});
+
 // Connect DB & start server
 sequelize.sync().then(() => {
   app.listen(config.PORT, () => {
