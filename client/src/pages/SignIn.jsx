@@ -37,7 +37,8 @@ const SignIn = () => {
       navigate("/");
       alert("Login successful!");
     } catch (err) {
-      console.error("Login failed:", err);
+      // The full error holds the password, so log only its message.
+      console.error("Login failed:", err.message);
       setError(err.response?.data?.message || "Login failed");
       alert("Login failed. Please check your credentials.");
     }

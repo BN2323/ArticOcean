@@ -1,6 +1,9 @@
 const { User, Article, Like, Follow } = require("../models");
 const { Op } = require("sequelize");
 const moment = require("moment");
+const getReadTime = require("../utils/getReadTime");
+const sendServerError = require("../utils/sendServerError");
+const { isListed } = require("../utils/articleVisibility");
 
 exports.getProfile = async (req, res) => {
   try {
@@ -8,7 +11,7 @@ exports.getProfile = async (req, res) => {
     console.log("Fetching profile for user ID:", userId);
 
     const user = await User.findByPk(userId, {
-      attributes: ["id", "username", "name", "bio", "avatar", "location", "joinDate", "website"],
+      attributes: ["id", "username", "name", "bio", "avatar", "location", "joinDate", "createdAt", "website"],
       include: [
       {
         model: Article,
@@ -41,22 +44,27 @@ exports.getProfile = async (req, res) => {
 
     if (!user) return res.status(404).json({ message: "User not found" });
 
+    // Other people see only public articles, in the list and in the totals.
+    const articles = user.id === req.user.id ? user.articles : user.articles.filter(isListed);
+
     const userJSON = user.toJSON();
 
-    userJSON.totalArticles = user.articles.length;
-    userJSON.totalLikes = user.articles.reduce((sum, article) => sum + article.likers.length, 0); 
+    userJSON.articles = articles.map((article) => article.toJSON());
+    userJSON.totalArticles = articles.length;
+    userJSON.totalLikes = articles.reduce((sum, article) => sum + article.likers.length, 0); 
     userJSON.followers = user.followers.length;
     userJSON.following = user.following.length;
-    userJSON.joinDate = moment(userJSON.joinDate).format("MMMM YYYY");
+    userJSON.joinDate = moment(userJSON.joinDate ?? userJSON.createdAt).format("MMMM YYYY");
     userJSON.isFollowed = user.followers.some(follower => follower.id === req.user.id);
     userJSON.articles.forEach(article => {
+      article.readTime = getReadTime(article.content);
       delete article.likers;
       delete article.bookmarkers;
     });
     res.json(userJSON);
 
   } catch (error) {
-    res.status(500).json({ message: "Error fetching profile", error });
+    sendServerError(res, "Error fetching profile", error);
   }
 };
 
@@ -66,7 +74,7 @@ exports.getMyProfile = async (req, res) => {
     console.log("Fetching profile for user ID:", userId);
 
     const user = await User.findByPk(userId, {
-      attributes: ["id", "username", "name", "bio", "avatar", "location", "joinDate", "website"],
+      attributes: ["id", "username", "name", "bio", "avatar", "location", "joinDate", "createdAt", "website"],
       include: [
       {
         model: Article,
@@ -105,16 +113,17 @@ exports.getMyProfile = async (req, res) => {
     userJSON.totalLikes = user.articles.reduce((sum, article) => sum + article.likers.length, 0); 
     userJSON.followers = user.followers.length;
     userJSON.following = user.following.length;
-    userJSON.joinDate = moment(userJSON.joinDate).format("MMMM YYYY");
+    userJSON.joinDate = moment(userJSON.joinDate ?? userJSON.createdAt).format("MMMM YYYY");
 
     userJSON.articles.forEach(article => {
+      article.readTime = getReadTime(article.content);
       delete article.likers;
       delete article.bookmarkers; // remove only if present
     });
     res.json(userJSON);
 
   } catch (error) {
-    res.status(500).json({ message: "Error fetching profile", error });
+    sendServerError(res, "Error fetching profile", error);
   }
 };
 
@@ -136,6 +145,6 @@ exports.updateProfile = async (req, res) => {
     await user.save();
     res.json({ user });
   } catch (err) {
-    res.status(500).json({ message: "Update failed", error: err.message });
+    sendServerError(res, "Update failed", err);
   }
 };

@@ -1,6 +1,8 @@
 const { Article, User, Follow, Like, Bookmark } = require("../models");
 const { Op } = require("sequelize");
 const enrichArticles = require("../utils/enrichArticles");
+const sendServerError = require("../utils/sendServerError");
+const { listedWhere, visibleWhere } = require("../utils/articleVisibility");
 
 // exports.getFeed = async (req, res) => {
 //   try {
@@ -45,13 +47,13 @@ exports.getFeed = async (req, res) => {
     const followingIds = following.map(f => f.followingId);
 
     const followedArticles = await Article.findAll({
-      where: { authorId: { [Op.in]: followingIds } },
+      where: { authorId: { [Op.in]: followingIds }, ...listedWhere() },
       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "DESC"]],
     });
 
     const otherArticles = await Article.findAll({
-      where: { authorId: { [Op.notIn]: followingIds } },
+      where: { authorId: { [Op.notIn]: followingIds }, ...listedWhere() },
       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "DESC"]],
     });
@@ -62,7 +64,7 @@ exports.getFeed = async (req, res) => {
 
     res.json(feeds.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
   } catch (err) {
-    res.status(500).json({ message: "Failed to load feed", error: err.message });
+    sendServerError(res, "Failed to load feed", err);
   }
 };
 
@@ -71,6 +73,7 @@ exports.getLikedArticles = async (req, res) => {
     const currentUserId = req.user.id;
 
     const likedArticles = await req.user.getLikedArticles({
+      where: visibleWhere(currentUserId),
       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "DESC"]],
     });
@@ -79,7 +82,7 @@ exports.getLikedArticles = async (req, res) => {
 
     res.json({ liked: enriched });
   } catch (err) {
-    res.status(500).json({ message: "Failed to load liked articles", error: err.message });
+    sendServerError(res, "Failed to load liked articles", err);
   }
 };
 
@@ -94,7 +97,7 @@ exports.getFollowingArticles = async (req, res) => {
     const followingIds = following.map(f => f.followingId);
 
     const followedArticles = await Article.findAll({
-      where: { authorId: { [Op.in]: followingIds } },
+      where: { authorId: { [Op.in]: followingIds }, ...listedWhere() },
       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "DESC"]],
     });
@@ -104,7 +107,7 @@ exports.getFollowingArticles = async (req, res) => {
 
     res.json(enrichedFollowed.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
   } catch (err) {
-    res.status(500).json({ message: "Failed to load feed", error: err.message });
+    sendServerError(res, "Failed to load feed", err);
   }
 };
 
@@ -113,6 +116,7 @@ exports.getLikedArticles = async (req, res) => {
     const currentUserId = req.user.id;
 
     const likedArticles = await req.user.getLikedArticles({
+      where: visibleWhere(currentUserId),
       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "DESC"]],
     });
@@ -121,7 +125,7 @@ exports.getLikedArticles = async (req, res) => {
 
     res.json(enriched);
   } catch (err) {
-    res.status(500).json({ message: "Failed to load liked articles", error: err.message });
+    sendServerError(res, "Failed to load liked articles", err);
   }
 };
 
@@ -131,6 +135,7 @@ exports.getBookmarkedArticles = async (req, res) => {
     const currentUserId = req.user.id;
 
     const bookmarked = await req.user.getBookmarkedArticles({
+      where: visibleWhere(currentUserId),
       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "DESC"]],
     });
@@ -139,6 +144,6 @@ exports.getBookmarkedArticles = async (req, res) => {
 
     res.json(enriched);
   } catch (err) {
-    res.status(500).json({ message: "Failed to load bookmarked articles", error: err.message });
+    sendServerError(res, "Failed to load bookmarked articles", err);
   }
 };

@@ -36,6 +36,7 @@ const ArticleView = () => {
 
   useEffect(() => {
     const fetchArticle = async () => {
+      setError(null);
       try {
         const token = localStorage.getItem("token");
         const response = await axios.get(`${API_BASE}/article/${id}`, {
@@ -45,6 +46,9 @@ const ArticleView = () => {
         });
         setArticle(response.data);
         setComments(response.data.comments || []);
+        setLikes(response.data.likeCount);
+        setIsLiked(response.data.isLiked);
+        setIsBookmarked(response.data.isBookmarked);
       } catch (err) {
         setError("Failed to load article.");
         console.error(err);
@@ -142,6 +146,10 @@ const ArticleView = () => {
     }
   };
 
+  if (error) {
+    return <div className="text-center text-muted-foreground py-10">{error}</div>;
+  }
+
   if (!article) {
     return <div className="text-center text-muted-foreground py-10">Loading article...</div>;
   }
@@ -167,7 +175,7 @@ const ArticleView = () => {
               </Avatar>
               <div>
                 <Link
-                  to={`/profile/${article.author.username}`}
+                  to={`/profile/${article.author.id}`}
                   className="text-base font-medium text-foreground hover:text-primary transition-smooth"
                 >
                   {article.author.name}
@@ -207,9 +215,9 @@ const ArticleView = () => {
                 onClick={handleBookmark}
                 variant="ghost"
                 size="sm"
-                className={`${article.isBookmarked ? 'text-primary' : 'text-muted-foreground'} hover:text-primary transition-smooth`}
+                className={`${isBookmarked ? 'text-primary' : 'text-muted-foreground'} hover:text-primary transition-smooth`}
               >
-                <Bookmark size={20} className={article.isBookmarked ? 'fill-current' : ''} />
+                <Bookmark size={20} className={isBookmarked ? 'fill-current' : ''} />
               </Button>
               <Button onClick={handleShare} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground transition-smooth">
                 <Share size={20} />
@@ -298,7 +306,7 @@ const ArticleView = () => {
               <div className="text-center text-muted-foreground">
                 <p className="mb-4">Join the conversation</p>
                 <Button asChild>
-                  <Link to="/login">Sign in to comment</Link>
+                  <Link to="/signin">Sign in to comment</Link>
                 </Button>
               </div>
             </Card>

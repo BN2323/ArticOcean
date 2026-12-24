@@ -7,7 +7,7 @@ const authenticate = require('../middlewares/authMiddleware'); // your auth midd
 router.post('/:articleId/comment', authenticate, commentController.addComment);
 
 // Get comments for an article
-router.get('/:articleId/comment', commentController.getComments);
+router.get('/:articleId/comment', authenticate.optional, commentController.getComments);
 
 // Delete a comment
 router.delete('/:articleId/comment', authenticate, commentController.deleteComment);

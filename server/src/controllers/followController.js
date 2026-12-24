@@ -4,13 +4,13 @@ exports.followUser = async (req, res) => {
   const targetUserId = req.params.id;
   const currentUserId = req.user.id;
 
-  if (currentUserId === targetUserId) {
-    return res.status(400).json({ message: "You can't follow yourself." });
-  }
-
   try {
     const userToFollow = await User.findByPk(targetUserId);
     if (!userToFollow) return res.status(404).json({ message: "User not found." });
+    // Compare the ids from the database: the one in the address is text.
+    if (userToFollow.id === currentUserId) {
+      return res.status(400).json({ message: "You can't follow yourself." });
+    }
 
     const currentUser = await User.findByPk(currentUserId);
     await currentUser.addFollowing(userToFollow);

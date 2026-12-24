@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const { sequelize } = require("./models");
 const config = require("./config/config");
+const { checkVisibilityColumn } = require("./utils/articleVisibility");
 
 const authRoutes = require("./routes/auth");
 const articleRoutes = require("./routes/articles");
@@ -41,7 +42,7 @@ app.use((err, req, res, next) => {
 });
 
 // Connect DB & start server
-sequelize.sync().then(() => {
+sequelize.sync().then(checkVisibilityColumn).then(() => {
   app.listen(config.PORT, () => {
     console.log(`Server running on http://localhost:${config.PORT}`);
   });

@@ -1,6 +1,9 @@
 const { Article, User, Like, Bookmark , Comment} = require("../models");
 const generateExcerpt = require("../utils/generateExcerpt");
 const cloudinary = require('../utils/cloudinary');
+const getReadTime = require("../utils/getReadTime");
+const sendServerError = require("../utils/sendServerError");
+const { parseVisibility, listedWhere, findVisibleArticle } = require("../utils/articleVisibility");
 
 // exports.createArticle = async (req, res) => {
 //   try {
@@ -17,6 +20,9 @@ const cloudinary = require('../utils/cloudinary');
 exports.createArticle = async (req, res) => {
   try {
     const { title, content, thumbnail } = req.body;
+
+    const { visibility, status, message } = parseVisibility(req.body.visibility);
+    if (status) return res.status(status).json({ message });
 
     let uploadedThumbnailUrl = '';
 
@@ -36,6 +42,7 @@ exports.createArticle = async (req, res) => {
       excerpt,
       content,
       thumbnail: uploadedThumbnailUrl,
+      visibility,
       authorId: req.user.id,
     });
 
@@ -43,7 +50,7 @@ exports.createArticle = async (req, res) => {
   } catch (error) {
     // The raw error can hold the article body, so log only what kind of error it was.
     console.error("Error creating article:", error.name, error.original?.code ?? error.code ?? error.http_code);
-    res.status(500).json({ message: "Error creating article", error });
+    res.status(500).json({ message: "Error creating article" });
   }
 };
 
@@ -51,7 +58,7 @@ exports.getArticle = async (req, res) => {
   try {
     console.log("Fetching article with ID:", req.params.id);
     console.log("Current user ID:", req.user?.id);
-    const article = await Article.findByPk(req.params.id, {
+    const article = await findVisibleArticle(req.params.id, req.user.id, {
       include: [
         {
           model: Comment,
@@ -103,53 +110,58 @@ exports.getArticle = async (req, res) => {
     articleJSON.isLiked = articleJSON.likers && articleJSON.likers.some(user => user.id === req.user.id);
     articleJSON.isBookmarked = articleJSON.bookmarkers && articleJSON.bookmarkers.some(user => user.id === req.user.id);
 
+    articleJSON.readTime = getReadTime(articleJSON.content);
+
     // Remove user arrays to keep response clean
     delete articleJSON.likers;
     delete articleJSON.bookmarkers;
 
     res.json(articleJSON);
   } catch (error) {
-    res.status(500).json({ message: "Error fetching article", error });
+    sendServerError(res, "Error fetching article", error);
   }
 };
 
 exports.updateArticle = async (req, res) => {
   try {
-    const article = await Article.findByPk(req.params.id);
+    const article = await findVisibleArticle(req.params.id, req.user.id);
     if (!article) return res.status(404).json({ message: "Article not found" });
     if (article.authorId !== req.user.id) return res.status(403).json({ message: "Forbidden" });
 
     const { title, content, thumbnail } = req.body;
-    await article.update({ title, content, thumbnail });
+    const { visibility, status, message } = parseVisibility(req.body.visibility);
+    if (status) return res.status(status).json({ message });
+
+    await article.update({ title, content, thumbnail, ...(visibility && { visibility }) });
     res.json(article);
   } catch (error) {
-    res.status(500).json({ message: "Error updating article", error });
+    sendServerError(res, "Error updating article", error);
   }
 };
 
 exports.deleteArticle = async (req, res) => {
   try {
-    const article = await Article.findByPk(req.params.id);
+    const article = await findVisibleArticle(req.params.id, req.user.id);
     if (!article) return res.status(404).json({ message: "Article not found" });
     if (article.authorId !== req.user.id) return res.status(403).json({ message: "Forbidden" });
 
     await article.destroy();
     res.json({ message: "Article deleted" });
   } catch (error) {
-    res.status(500).json({ message: "Error deleting article", error });
+    sendServerError(res, "Error deleting article", error);
   }
 };
 
 exports.getArticlesByUser = async (req, res) => {
   try {
     const articles = await Article.findAll({
-      where: { authorId: req.params.userId },
+      where: { authorId: req.params.userId, ...listedWhere() },
       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "DESC"]],
     });
     res.json(articles);
   } catch (error) {
-    res.status(500).json({ message: "Error fetching articles", error });
+    sendServerError(res, "Error fetching articles", error);
   }
 };
 

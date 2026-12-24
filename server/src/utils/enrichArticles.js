@@ -1,4 +1,5 @@
 const { Like, Bookmark, Comment } = require("../models");
+const getReadTime = require("./getReadTime");
 
 const enrichArticles = async (articles, currentUserId) => {
   return Promise.all(articles.map(async (article) => {
@@ -15,6 +16,8 @@ const enrichArticles = async (articles, currentUserId) => {
 
     const plainArticle = article.toJSON();
 
+    const readTime = getReadTime(plainArticle.content);
+
     // Remove HTML tags and truncate content to 70 characters
     if (plainArticle.content) {
       const noHTML = plainArticle.content.replace(/<[^>]*>/g, '');
@@ -23,6 +26,7 @@ const enrichArticles = async (articles, currentUserId) => {
 
     return {
       ...plainArticle,
+      readTime,
       totalLikes: likes,
       totalBookmarks: bookmarks,
       totalComments: comments,

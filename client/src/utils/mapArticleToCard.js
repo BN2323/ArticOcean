@@ -10,7 +10,7 @@ const mapArticleToCard = (a) => ({
       avatar: a.author.avatar,
     },
     publishedAt: formatDistanceToNow(new Date(a.createdAt), { addSuffix: true }),
-    readTime: Math.floor(Math.random() * 5) + 3,
+    readTime: a.readTime,
     likes: a.totalLikes,
     comments: a.totalComments,
     image: a.thumbnail,

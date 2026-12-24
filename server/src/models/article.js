@@ -20,5 +20,10 @@ module.exports = (sequelize) => {
       allowNull: false,
     },
     thumbnail: DataTypes.STRING,
+    visibility: {
+      type: DataTypes.ENUM("public", "unlisted", "private"),
+      allowNull: false,
+      defaultValue: "public",
+    },
   });
 };

@@ -100,7 +100,8 @@ const SignUp = () => {
       alert(message);
       navigate("/");
     } catch (err) {
-      console.error("Register failed:", err);
+      // The full error holds the password, so log only its message.
+      console.error("Register failed:", err.message);
       alert(err.response?.data?.message || "Register failed. Please try again.");
     }
   };

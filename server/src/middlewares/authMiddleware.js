@@ -18,4 +18,8 @@ async function authMiddleware(req, res, next) {
   }
 }
 
+// For routes that signed-out visitors can use too: sets req.user only when a login is sent.
+authMiddleware.optional = (req, res, next) =>
+  req.headers.authorization ? authMiddleware(req, res, next) : next();
+
 module.exports = authMiddleware;

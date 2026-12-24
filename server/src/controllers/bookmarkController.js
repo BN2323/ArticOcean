@@ -1,16 +1,21 @@
 const { Bookmark } = require("../models");
+const sendServerError = require("../utils/sendServerError");
+const { findVisibleArticle } = require("../utils/articleVisibility");
 
 exports.bookmarkArticle = async (req, res) => {
   try {
+    const article = await findVisibleArticle(req.params.articleId, req.user.id);
+    if (!article) return res.status(404).json({ message: "Article not found" });
+
     const [bookmark, created] = await Bookmark.findOrCreate({
-      where: { userId: req.user.id, articleId: req.params.articleId },
+      where: { userId: req.user.id, articleId: article.id },
     });
     if (!created) {
       return res.status(400).json({ message: "Already bookmarked" });
     }
     res.json({ message: "Article bookmarked" });
   } catch (error) {
-    res.status(500).json({ message: "Error bookmarking article", error });
+    sendServerError(res, "Error bookmarking article", error);
   }
 };
 
@@ -22,6 +27,6 @@ exports.unbookmarkArticle = async (req, res) => {
     await bookmark.destroy();
     res.json({ message: "Article unbookmarked" });
   } catch (error) {
-    res.status(500).json({ message: "Error unbookmarking article", error });
+    sendServerError(res, "Error unbookmarking article", error);
   }
 };

@@ -1,4 +1,6 @@
-const { Comment, Article, User } = require('../models');
+const { Comment, User } = require('../models');
+const sendServerError = require('../utils/sendServerError');
+const { findVisibleArticle } = require('../utils/articleVisibility');
 
 exports.addComment = async (req, res) => {
   try {
@@ -6,7 +8,7 @@ exports.addComment = async (req, res) => {
     const userId = req.user.id;
     const { content } = req.body;
 
-    const article = await Article.findByPk(articleId);
+    const article = await findVisibleArticle(articleId, userId);
     if (!article) return res.status(404).json({ message: "Article not found" });
 
     const comment = await Comment.create({
@@ -21,21 +23,24 @@ exports.addComment = async (req, res) => {
 
     res.status(201).json(fullComment);
   } catch (err) {
-    res.status(500).json({ message: "Error adding comment", error: err });
+    sendServerError(res, "Error adding comment", err);
   }
 };
 
 exports.getComments = async (req, res) => {
   try {
-    const articleId = req.params.id;
+    const { articleId } = req.params;
+    const article = await findVisibleArticle(articleId, req.user?.id);
+    if (!article) return res.status(404).json({ message: "Article not found" });
+
     const comments = await Comment.findAll({
-      where: { articleId },
+      where: { articleId: article.id },
       include: [{ model: User, as: 'commenter', attributes: ['id', 'username', 'avatar'] }],
       order: [['createdAt', 'ASC']],
     });
     res.json(comments);
   } catch (err) {
-    res.status(500).json({ message: "Error fetching comments", error: err });
+    sendServerError(res, "Error fetching comments", err);
   }
 };
 
@@ -57,6 +62,6 @@ exports.deleteComment = async (req, res) => {
     await comment.destroy();
     res.json({ message: "Comment deleted successfully" });
   } catch (err) {
-    res.status(500).json({ message: "Error deleting comment", error: err });
+    sendServerError(res, "Error deleting comment", err);
   }
 };
