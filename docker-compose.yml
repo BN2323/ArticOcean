@@ -1,15 +1,14 @@
 services:
   db:
-    image: mysql:8.4
+    image: postgres:17-alpine
     environment:
-      MYSQL_DATABASE: articocean
-      MYSQL_USER: articocean
-      MYSQL_PASSWORD: ${DB_PASS:-articocean}
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      POSTGRES_DB: articocean
+      POSTGRES_USER: articocean
+      POSTGRES_PASSWORD: ${DB_PASS:-articocean}
     volumes:
-      - db-data:/var/lib/mysql
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u articocean -p$$MYSQL_PASSWORD"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "articocean"]
       interval: 5s
       retries: 20
 
@@ -32,4 +31,4 @@ services:
       - "4000:4000"
 
 volumes:
-  db-data:
+  postgres-data:

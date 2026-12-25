@@ -2,7 +2,8 @@ const { z } = require("zod");
 const { isBlank } = require("../utils/articleText");
 const cursor = require("../utils/cursor");
 
-const id = z.coerce.number("Invalid id").int("Invalid id").positive("Invalid id");
+const id = z.coerce.number("Invalid id").int("Invalid id").positive("Invalid id").max(2147483647, "Invalid id");
+const email = z.string("Email is required").trim().toLowerCase();
 const text = (name, max) =>
   z.string(`${name} is required`).trim().min(1, `${name} is required`).max(max, `${name} must be at most ${max} characters`);
 const optionalText = (name, max) =>
@@ -68,11 +69,11 @@ module.exports = {
     username,
     password: newPassword,
     name: text("Name", 255),
-    email: z.email("Please provide a valid email address").max(255),
+    email: email.pipe(z.email("Please provide a valid email address").max(255)),
     bio: optionalText("Bio", 2000),
     avatar: webImage("Avatar").nullish(),
   }),
-  login: z.object({ email: text("Email", 255), password: z.string("Password is required").min(1, "Password is required") }),
+  login: z.object({ email: email.min(1, "Email is required"), password: z.string("Password is required").min(1, "Password is required") }),
   profile: z.object({
     username: username.optional(),
     name: text("Name", 255).optional(),

@@ -1,13 +1,12 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const { api, resetDatabase, signUp, publish, countQueries } = require("./helpers");
+const { api, signUp, publish, countQueries } = require("./helpers");
 
 let author, reader;
 const articles = [];
 const titles = (res) => res.body.map((a) => a.title);
 
 before(async () => {
-  await resetDatabase();
   author = await signUp();
   reader = await signUp();
   for (let i = 1; i <= 25; i++) articles.push(await publish(author, { title: `Article ${i}` }));

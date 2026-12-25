@@ -2,7 +2,7 @@
 
 REST API for ArticOcean, a website for writing, reading and discussing articles.
 
-**Built with:** Node.js, Express 5, MySQL, Sequelize, JWT, Zod, Cloudinary, Swagger, Docker
+**Built with:** Node.js, Express 5, PostgreSQL, Sequelize, JWT, Zod, Cloudinary, Swagger, Docker
 
 ## Features
 
@@ -21,7 +21,7 @@ With Docker, from the project's main folder:
 JWT_SECRET=your-long-random-string docker compose up --build
 ```
 
-Without Docker you need Node.js 24 and MySQL. Create an empty database, then in `server/`:
+Without Docker you need Node.js 24 and PostgreSQL. Create an empty database, then in `server/`:
 
 ```bash
 cp .env.example .env   # fill in your values
@@ -38,7 +38,7 @@ The API runs on http://localhost:4000, and its documentation is at http://localh
 | --- | --- |
 | `npm run dev` | Starts the server and restarts it when code changes |
 | `npm start` | Starts the server |
-| `npm test` | Runs the tests on a temporary in-memory database |
+| `npm test` | Runs the tests on a temporary PostgreSQL database, with nothing to set up |
 | `npm run migrate` | Updates the database to the newest version |
 | `npm run migrate:undo` | Undoes the last migration |
 

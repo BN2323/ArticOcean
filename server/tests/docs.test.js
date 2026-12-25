@@ -1,9 +1,7 @@
-const { test, before } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const openapi = require("../src/docs/openapi");
-const { api, resetDatabase } = require("./helpers");
-
-before(resetDatabase);
+const { api } = require("./helpers");
 
 test("shows the API page", async () => {
   assert.equal((await api.get("/api/docs/")).status, 200);

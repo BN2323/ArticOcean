@@ -9,14 +9,12 @@ const defineComment = require("./comment");
 const defineTag = require("./tag");
 const defineArticleTag = require("./articleTag");
 
-const sequelize =
-  config.DB.DB_DIALECT === "sqlite"
-    ? new Sequelize({ dialect: "sqlite", storage: ":memory:", logging: false })
-    : new Sequelize(config.DB.DB_NAME, config.DB.DB_USER, config.DB.DB_PASS, {
-        host: config.DB.DB_HOST,
-        dialect: config.DB.DB_DIALECT,
-        logging: false,
-      });
+const sequelize = new Sequelize(config.DB.DB_NAME, config.DB.DB_USER, config.DB.DB_PASS, {
+  host: config.DB.DB_HOST,
+  port: config.DB.DB_PORT,
+  dialect: "postgres",
+  logging: false,
+});
 
 const User = defineUser(sequelize);
 const Article = defineArticle(sequelize);

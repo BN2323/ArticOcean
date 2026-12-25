@@ -1,7 +1,6 @@
 require("dotenv").config({ quiet: true });
 
-const isTest = process.env.NODE_ENV === "test";
-const JWT_SECRET = isTest ? "test-only-secret" : process.env.JWT_SECRET?.trim();
+const JWT_SECRET = process.env.JWT_SECRET?.trim();
 
 // Published in this repository, so never safe to use.
 const PUBLIC_SECRETS = ["replace-with-a-long-random-string", "mysecretkey"];
@@ -20,7 +19,7 @@ module.exports = {
     DB_USER: process.env.DB_USER,
     DB_PASS: process.env.DB_PASS,
     DB_HOST: process.env.DB_HOST,
-    DB_DIALECT: isTest ? "sqlite" : "mysql",
+    DB_PORT: process.env.DB_PORT || 5432,
   },
   JWT_SECRET,
   CORS_ORIGINS: (process.env.CORS_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean),

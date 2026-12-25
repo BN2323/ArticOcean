@@ -19,18 +19,20 @@ const tagsPerArticle = async (articleIds) => {
 
 const hasTag = (name) =>
   literal(
-    `EXISTS (SELECT 1 FROM ArticleTags AS at JOIN Tags AS t ON t.id = at.tagId WHERE at.articleId = Article.id AND t.name = ${sequelize.escape(name)})`
+    `EXISTS (SELECT 1 FROM "ArticleTags" AS at JOIN "Tags" AS t ON t.id = at."tagId" WHERE at."articleId" = "Article".id AND t.name = ${sequelize.escape(name)})`
   );
 
-const popularTags = () =>
-  Tag.findAll({
-    attributes: ["name", [fn("COUNT", col("articles.id")), "articles"]],
+const popularTags = async () => {
+  const rows = await Tag.findAll({
+    attributes: ["name", [fn("COUNT", col("articles.id")), "total"]],
     include: [{ model: Article, as: "articles", attributes: [], through: { attributes: [] }, where: listedWhere() }],
-    group: ["Tag.id", "Tag.name"],
-    order: [[literal("COUNT(`articles`.`id`)"), "DESC"], ["name", "ASC"]],
+    group: ["Tag.id"],
+    order: [[literal("total"), "DESC"], ["name", "ASC"]],
     limit: 20,
     subQuery: false,
     raw: true,
   });
+  return rows.map(({ name, total }) => ({ name, articles: Number(total) }));
+};
 
 module.exports = { saveTags, tagsPerArticle, hasTag, popularTags };

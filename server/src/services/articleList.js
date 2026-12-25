@@ -1,4 +1,4 @@
-const { Op, fn, col, literal, where: compare } = require("sequelize");
+const { Op, fn, col, literal } = require("sequelize");
 const { Article, User, Like, Bookmark, Comment } = require("../models");
 const { tagsPerArticle, hasTag } = require("./articleTags");
 const { makeExcerpt, getReadTime } = require("../utils/articleText");
@@ -51,19 +51,19 @@ const addDetails = async (articles, viewerId) => {
   });
 };
 
-const contains = (column, words) => compare(fn("INSTR", fn("LOWER", col(column)), words.toLowerCase()), Op.gt, 0);
+const matches = (q) => {
+  const pattern = { [Op.iLike]: `%${q.replace(/[\\%_]/g, "\\$&")}%` };
+  return { [Op.or]: ["title", "excerpt", "$author.name$", "$author.username$"].map((field) => ({ [field]: pattern })) };
+};
 
-const filters = ({ q, tag }) => [
-  ...(q ? [{ [Op.or]: ["Article.title", "Article.excerpt", "author.name", "author.username"].map((c) => contains(c, q)) }] : []),
-  ...(tag ? [hasTag(tag)] : []),
-];
+const filters = ({ q, tag }) => [...(q ? [matches(q)] : []), ...(tag ? [hasTag(tag)] : [])];
 
 const after = ({ publishedAt, id }) => ({
   [Op.or]: [{ publishedAt: { [Op.lt]: publishedAt } }, { publishedAt, id: { [Op.lt]: id } }],
 });
 
 const LATEST = [["publishedAt", "DESC"], ["id", "DESC"]];
-const TRENDING = [[literal("(SELECT COUNT(*) FROM Likes AS l WHERE l.articleId = Article.id)"), "DESC"], ...LATEST];
+const TRENDING = [[literal('(SELECT COUNT(*) FROM "Likes" AS l WHERE l."articleId" = "Article".id)'), "DESC"], ...LATEST];
 
 const listArticles = async ({ where, viewerId, query }) => {
   const { cursor, limit, sort = "latest" } = query;

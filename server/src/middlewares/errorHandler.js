@@ -18,7 +18,8 @@ const errorHandler = (err, req, res, next) => {
   if (err.name === "SequelizeValidationError") {
     return res.status(400).json({ message: err.errors[0]?.message || "Invalid input" });
   }
-  if (err.original?.code === "ER_DATA_TOO_LONG") return res.status(413).json({ message: "The text or image is too large" });
+  // PostgreSQL codes that start with 22 mean the value itself is not allowed.
+  if (/^22/.test(err.original?.code)) return res.status(400).json({ message: "Invalid input" });
   if (err.status === 413) return res.status(413).json({ message: "The request is too large" });
   if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ message: "Invalid request" });
 

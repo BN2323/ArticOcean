@@ -1,8 +1,6 @@
-const { test, before } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { api, resetDatabase, signUp } = require("./helpers");
-
-before(resetDatabase);
+const { api, signUp } = require("./helpers");
 
 test("registers, signs in and never returns the password", async () => {
   await signUp({ username: "sophea", email: "sophea@example.com" });
@@ -31,4 +29,11 @@ test("lists every invalid field", async () => {
 test("refuses a missing or invalid token", async () => {
   assert.equal((await api.get("/api/user")).status, 401);
   assert.equal((await api.get("/api/user").set("Authorization", "Bearer wrong")).status, 401);
+});
+
+test("treats capital letters in emails and usernames as the same", async () => {
+  await signUp({ username: "Bopha", email: "Bopha@Example.com" });
+  assert.equal((await api.post("/api/auth/login").send({ email: "BOPHA@example.com", password: "password123" })).status, 200);
+  const again = await api.post("/api/auth/register").send({ username: "bopha", email: "b@example.com", password: "password123", name: "B" });
+  assert.deepEqual([again.status, again.body.message], [409, "Username already taken"]);
 });

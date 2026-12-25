@@ -6,7 +6,6 @@ let author, reader;
 const titles = (res) => res.body.map((a) => a.title);
 
 before(async () => {
-  await resetDatabase();
   author = await signUp({ name: "Sreymom Chan" });
   reader = await signUp({ name: "Vichea" });
   await publish(author, { title: "អង្គរវត្ត at sunrise", content: "<p>Temple photos</p>", tags: ["Travel", "#Khmer  History", "travel"] });

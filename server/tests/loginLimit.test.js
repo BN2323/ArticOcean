@@ -1,8 +1,6 @@
-const { test, before } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { api, resetDatabase } = require("./helpers");
-
-before(resetDatabase);
+const { api } = require("./helpers");
 
 test("blocks sign in after 10 failed tries", async () => {
   const attempt = () => api.post("/api/auth/login").send({ email: "a@example.com", password: "wrong" });

@@ -1,25 +1,22 @@
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const { INTEGER, STRING, TEXT, DATE } = Sequelize;
+    const { INTEGER, STRING, TEXT, DATE, ENUM, fn, col } = Sequelize;
     const id = { type: INTEGER, autoIncrement: true, primaryKey: true };
     const times = { createdAt: { type: DATE, allowNull: false }, updatedAt: { type: DATE, allowNull: false } };
-    const link = (model, onDelete = "CASCADE") => ({
+    const link = (model, options) => ({
       type: INTEGER,
       references: { model, key: "id" },
-      onDelete,
+      onDelete: "CASCADE",
       onUpdate: "CASCADE",
+      ...options,
     });
+    const required = { allowNull: false };
+    const inPair = { primaryKey: true };
 
-    // Databases made before migrations existed already have these tables.
-    const existing = (await queryInterface.showAllTables()).map((t) => (t.tableName ?? t).toLowerCase());
-    const create = async (name, columns, unique) => {
-      if (existing.includes(name.toLowerCase())) return;
-      await queryInterface.createTable(name, { id, ...columns, ...times }, unique && { uniqueKeys: { [`${name}_unique`]: { fields: unique } } });
-    };
-
-    await create("Users", {
-      username: { type: STRING, allowNull: false, unique: true },
-      email: { type: STRING, allowNull: false, unique: true },
+    await queryInterface.createTable("Users", {
+      id,
+      username: { type: STRING, allowNull: false },
+      email: { type: STRING, allowNull: false },
       password: { type: STRING, allowNull: false },
       name: { type: STRING, allowNull: false },
       bio: TEXT,
@@ -27,27 +24,54 @@ module.exports = {
       location: STRING,
       joinDate: DATE,
       website: STRING,
+      ...times,
     });
-    await create("Articles", {
-      excerpt: TEXT,
+    await queryInterface.createTable("Articles", {
+      id,
       title: { type: STRING, allowNull: false },
+      excerpt: TEXT,
       content: { type: TEXT, allowNull: false },
       thumbnail: STRING,
-      authorId: link("Users", "SET NULL"),
+      visibility: { type: ENUM("public", "unlisted", "private"), allowNull: false, defaultValue: "public" },
+      publishedAt: DATE,
+      authorId: link("Users", { onDelete: "SET NULL" }),
+      ...times,
     });
-    await create("Likes", { userId: link("Users"), articleId: link("Articles") }, ["userId", "articleId"]);
-    await create("Bookmarks", { userId: link("Users"), articleId: link("Articles") }, ["userId", "articleId"]);
-    await create("Follows", { followerId: link("Users"), followingId: link("Users") }, ["followerId", "followingId"]);
-    await create("Comments", {
+    await queryInterface.createTable("Comments", {
+      id,
       content: { type: TEXT, allowNull: false },
-      articleId: link("Articles", "SET NULL"),
-      userId: link("Users", "SET NULL"),
+      articleId: link("Articles", required),
+      userId: link("Users", required),
+      ...times,
     });
+    await queryInterface.createTable("Likes", { id, userId: link("Users", required), articleId: link("Articles", required), ...times });
+    await queryInterface.createTable("Bookmarks", { id, userId: link("Users", required), articleId: link("Articles", required), ...times });
+    await queryInterface.createTable("Follows", { id, followerId: link("Users", required), followingId: link("Users", required), ...times });
+    await queryInterface.createTable("Tags", { id, name: { type: STRING(30), allowNull: false } });
+    await queryInterface.createTable("ArticleTags", { articleId: link("Articles", inPair), tagId: link("Tags", inPair) });
+
+    const index = (table, fields, name, unique = false) => queryInterface.addIndex(table, fields, { name, unique });
+    await index("Users", [fn("lower", col("username"))], "users_username_unique", true);
+    await index("Users", [fn("lower", col("email"))], "users_email_unique", true);
+    await index("Likes", ["userId", "articleId"], "likes_unique", true);
+    await index("Bookmarks", ["userId", "articleId"], "bookmarks_unique", true);
+    await index("Follows", ["followerId", "followingId"], "follows_unique", true);
+    await index("Tags", ["name"], "tags_name_unique", true);
+
+    await index("Articles", ["visibility", "publishedAt", "id"], "articles_feed");
+    await index("Articles", ["authorId"], "articles_author");
+    await index("Comments", ["articleId", "createdAt"], "comments_article");
+    await index("Comments", ["userId"], "comments_user");
+    await index("Likes", ["articleId"], "likes_article");
+    await index("Bookmarks", ["articleId"], "bookmarks_article");
+    await index("Follows", ["followingId"], "follows_following");
+    await index("ArticleTags", ["tagId"], "article_tags_tag");
   },
 
   async down(queryInterface) {
-    for (const table of ["Comments", "Follows", "Bookmarks", "Likes", "Articles", "Users"]) {
+    for (const table of ["ArticleTags", "Tags", "Follows", "Bookmarks", "Likes", "Comments", "Articles", "Users"]) {
       await queryInterface.dropTable(table);
     }
+    await queryInterface.sequelize.query('DROP TYPE IF EXISTS "enum_Articles_visibility"');
   },
 };

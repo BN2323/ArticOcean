@@ -4,7 +4,7 @@ const read = (value) => {
   try {
     const [date, id] = JSON.parse(Buffer.from(value, "base64url").toString());
     const publishedAt = new Date(date);
-    return Number.isInteger(id) && typeof date === "string" && !Number.isNaN(publishedAt.getTime()) ? { publishedAt, id } : null;
+    return Number.isInteger(id) && id > 0 && id <= 2147483647 && typeof date === "string" && !Number.isNaN(publishedAt.getTime()) ? { publishedAt, id } : null;
   } catch {
     return null;
   }

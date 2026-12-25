@@ -1,10 +1,9 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const { api, resetDatabase, signUp, publish } = require("./helpers");
+const { api, signUp, publish } = require("./helpers");
 
 let author, reader;
 before(async () => {
-  await resetDatabase();
   author = await signUp({ bio: "I write" });
   reader = await signUp();
 });
@@ -79,6 +78,7 @@ test("adds, orders and deletes comments", async () => {
 test("answers bad requests clearly", async () => {
   assert.equal((await api.get("/api/article/abc")).status, 400);
   assert.equal((await api.get("/api/article/99999")).status, 404);
+  assert.equal((await api.get("/api/article/99999999999")).status, 400);
   assert.equal((await api.get("/api/nothing/here")).body.message, "Route not found");
   const broken = await api.post("/api/auth/login").set("Content-Type", "application/json").send("{bad");
   assert.deepEqual([broken.status, broken.body.message], [400, "Invalid request"]);
