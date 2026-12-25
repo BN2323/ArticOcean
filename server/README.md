@@ -13,24 +13,70 @@ REST API for ArticOcean, a website for writing, reading and discussing articles.
 - Checked input, cleaned article HTML and the same error format everywhere
 - Database migrations and automated tests
 
-## Run it
+## Run with Docker
 
-With Docker, from the project's main folder:
+You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/). The database and its tables are created for you. In the project's main folder:
 
-```bash
-JWT_SECRET=your-long-random-string docker compose up --build
+```powershell
+# Windows PowerShell
+$env:JWT_SECRET = "a-long-random-string"
+docker compose up --build
 ```
 
-Without Docker you need Node.js 24 and PostgreSQL. Create an empty database, then in `server/`:
+```bash
+# macOS or Linux
+JWT_SECRET=a-long-random-string docker compose up --build
+```
+
+Press `Ctrl + C` to stop. Your data is kept for next time. `docker compose down -v` deletes it.
+
+## Run without Docker
+
+You need Node.js 24 and PostgreSQL 17.
+
+**1. Create an empty database** in pgAdmin, or with:
 
 ```bash
-cp .env.example .env   # fill in your values
+psql -U postgres -c "CREATE DATABASE articocean"
+```
+
+**2. Add your settings.** In `server/`, copy `.env.example` to `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Then fill in:
+
+| Setting | Value |
+| --- | --- |
+| `DB_HOST`, `DB_PORT` | `localhost` and `5432` |
+| `DB_NAME` | `articocean` |
+| `DB_USER`, `DB_PASS` | Your PostgreSQL user and password |
+| `JWT_SECRET` | A long random string. `.env.example` shows how to make one |
+| `CLOUDINARY_*` | Keys from your Cloudinary account, needed for image uploads |
+
+**3. Create the tables and start the server:**
+
+```bash
 npm install
 npm run migrate
 npm run dev
 ```
 
-The API runs on http://localhost:4000, and its documentation is at http://localhost:4000/api/docs.
+Run `npm run migrate` again whenever new files appear in `migrations`.
+
+## Check that it works
+
+- http://localhost:4000/health shows `{"status":"ok"}` when the API and database are connected
+- http://localhost:4000/api/docs has every route, and you can try them there
+
+| Problem | Fix |
+| --- | --- |
+| `password authentication failed` or `28P01` | Check `DB_USER` and `DB_PASS` |
+| `database "articocean" does not exist` or `3D000` | Do step 1 |
+| `ECONNREFUSED` | Start PostgreSQL, and check `DB_HOST` and `DB_PORT` |
+| `The database is not up to date` | Run `npm run migrate` |
 
 ## Deploy
 
@@ -50,7 +96,7 @@ Use a host that can build `server/Dockerfile`. Tables are created and updated wh
 | `npm start` | Starts the server |
 | `npm test` | Runs the tests on a temporary PostgreSQL database, with nothing to set up |
 | `npm run migrate` | Updates the database to the newest version |
-| `npm run migrate:undo` | Undoes the last migration |
+| `npm run migrate:undo` | Undoes the last migration. Undoing the first one deletes every table and its data |
 
 ## Folders
 
