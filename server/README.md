@@ -32,6 +32,16 @@ npm run dev
 
 The API runs on http://localhost:4000, and its documentation is at http://localhost:4000/api/docs.
 
+## Deploy
+
+Use a host that can build `server/Dockerfile`. Tables are created and updated when the server starts. Set the values from `.env.example` in the host's settings, and check these:
+
+| Setting | Value online |
+| --- | --- |
+| `CORS_ORIGINS` | Your website's address |
+| `DB_SSL` | `true` if the database requires SSL |
+| `TRUST_PROXY` | Number of proxies in front of the API, usually `1` |
+
 ## Commands
 
 | Command | What it does |

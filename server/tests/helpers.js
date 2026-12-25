@@ -28,6 +28,8 @@ const start = async () => {
     DB_NAME: "postgres",
     DB_USER: "postgres",
     DB_PASS: "postgres",
+    DB_SSL: "",
+    TRUST_PROXY: process.env.TRUST_PROXY ?? "",
   });
   database = await PGlite.create();
   server = new PGLiteSocketServer({ db: database, host: "127.0.0.1", port, maxConnections: 10 });

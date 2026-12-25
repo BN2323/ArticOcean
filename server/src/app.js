@@ -10,6 +10,8 @@ const { notFound, errorHandler } = require("./middlewares/errorHandler");
 
 const app = express();
 
+app.set("trust proxy", config.TRUST_PROXY);
+
 app.use(helmet());
 app.use(cors({ origin: config.CORS_ORIGINS.length ? config.CORS_ORIGINS : "*", exposedHeaders: PAGE_HEADERS }));
 app.use(express.json({ limit: "10mb" }));

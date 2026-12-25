@@ -8,6 +8,7 @@ const settings = {
   port: process.env.DB_PORT || 5432,
   dialect: "postgres",
   logging: false,
+  dialectOptions: process.env.DB_SSL === "true" ? { ssl: { rejectUnauthorized: true } } : {},
 };
 
 module.exports = { development: settings, test: settings, production: settings };

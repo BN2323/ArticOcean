@@ -1,5 +1,5 @@
 const { Sequelize } = require("sequelize");
-const config = require("../config/config");
+const database = require("../config/database");
 const defineUser = require("./user");
 const defineArticle = require("./article");
 const defineLike = require("./like");
@@ -9,12 +9,7 @@ const defineComment = require("./comment");
 const defineTag = require("./tag");
 const defineArticleTag = require("./articleTag");
 
-const sequelize = new Sequelize(config.DB.DB_NAME, config.DB.DB_USER, config.DB.DB_PASS, {
-  host: config.DB.DB_HOST,
-  port: config.DB.DB_PORT,
-  dialect: "postgres",
-  logging: false,
-});
+const sequelize = new Sequelize(database.production);
 
 const User = defineUser(sequelize);
 const Article = defineArticle(sequelize);
