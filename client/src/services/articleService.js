@@ -1,43 +1,17 @@
-import axios from 'axios';
+import { api } from "@/lib/api";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
+export const likeArticle = (articleId) => api.post(`/${articleId}/like`);
+export const unlikeArticle = (articleId) => api.delete(`/${articleId}/like`);
+export const bookmarkArticle = (articleId) => api.post(`/${articleId}/bookmark`);
+export const unbookmarkArticle = (articleId) => api.delete(`/${articleId}/bookmark`);
 
-const authHeaders = () => ({
-  headers: {
-    Authorization: `Bearer ${localStorage.getItem("token")}`,
-  },
-});
+export const addComment = (articleId, comment) => api.post(`/${articleId}/comment`, comment);
+export const deleteComment = (commentId) => api.delete(`/comment/${commentId}`);
 
-export const likeArticle = async (articleId) => {
-  return axios.post(`${API_BASE}/${articleId}/like`, {}, authHeaders());
-};
+export const createDraft = (article) => api.post("/article/drafts", article);
+export const updateArticle = (articleId, article) => api.put(`/article/${articleId}`, article);
+export const publishDraft = (articleId) => api.post(`/article/${articleId}/publish`);
+export const deleteArticle = (articleId) => api.delete(`/article/${articleId}`);
 
-export const bookmarkArticle = async (articleId) => {
-  return axios.post(`${API_BASE}/${articleId}/bookmark`, {}, authHeaders());
-};
-
-export const getBookmarkedArticles = async () => {
-  return axios.get(`${API_BASE}/bookmarks`, authHeaders());
-};
-
-export const unlikeArticle = async (articleId) => {
-  return axios.delete(`${API_BASE}/${articleId}/like`, authHeaders());
-};
-
-export const unbookmarkArticle = async (articleId) => {
-  return axios.delete(`${API_BASE}/${articleId}/bookmark`, authHeaders());
-};
-
-export const addComment = async (articleId, commentData) => {
-  return axios.post(`${API_BASE}/${articleId}/comment`, commentData, authHeaders());
-}
-
-// Follow a user by ID
-export const followUser = async (userId) => {
-  return axios.post(`${API_BASE}/follow/${userId}/follow`, {}, authHeaders());
-};
-
-// Unfollow a user by ID
-export const unfollowUser = async (userId) => {
-  return axios.delete(`${API_BASE}/follow/${userId}/unfollow`, authHeaders());
-};
+export const followUser = (userId) => api.post(`/follow/${userId}/follow`);
+export const unfollowUser = (userId) => api.delete(`/follow/${userId}/unfollow`);
