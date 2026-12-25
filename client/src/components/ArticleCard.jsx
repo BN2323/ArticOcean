@@ -1,202 +1,59 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Heart, MessageCircle, Bookmark, Share } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useToast } from "@/hooks/use-toast";
-import {
-  likeArticle,
-  unlikeArticle,
-  bookmarkArticle,
-  unbookmarkArticle,
-} from "../services/articleService";
+import ArticleActions from "@/components/ArticleActions";
+import Comments from "@/components/Comments";
+import TagLink from "@/components/TagLink";
+import ThreadRow from "@/components/ThreadRow";
+import TimeAgo from "@/components/TimeAgo";
+import UserAvatar from "@/components/UserAvatar";
+import { cn } from "@/lib/utils";
 
+const LABELS = { private: "Only you", unlisted: "Unlisted" };
 
-const ArticleCard = ({ 
-  id, 
-  title, 
-  excerpt, 
-  author, 
-  publishedAt, 
-  readTime, 
-  likes: initialLikes, 
-  comments: initialComments, 
-  image,
-  isLiked: initialIsLiked = false,
-  isBookmarked: initialIsBookmarked = false,
-  onChange
-}) => {
-  const [likes, setLikes] = useState(initialLikes);
-  const [isLiked, setIsLiked] = useState(initialIsLiked);
-  const [isBookmarked, setIsBookmarked] = useState(initialIsBookmarked);
-  const [comments] = useState(initialComments);
-  const { toast } = useToast();
+const ArticleCard = ({ article, hideAuthor = false }) => {
+  const { id, title, excerpt, author, publishedAt, readTime, tags, image, visibility } = article;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  // Without a photo, the words set the look: a big title for a long read, more text for a short one.
+  const isLongRead = !image && readTime >= 2;
+  const profile = `/profile/${author.id}`;
 
-  const handleLike = async () => {
-  try {
-    if (isLiked) {
-      await unlikeArticle(id); // backend call
-      setLikes(likes - 1);
-      setIsLiked(false);
-      onChange?.(id, { likes: likes - 1, isLiked: false });
-      toast({ description: "Removed from likes" });
-    } else {
-      await likeArticle(id); // backend call
-      setLikes(likes + 1);
-      setIsLiked(true);
-      onChange?.(id, { likes: likes + 1, isLiked: true });
-      toast({ description: "Added to likes ❤️" });
-    }
-  } catch (err) {
-    toast({
-      description: "Failed to update like",
-      variant: "destructive",
-    });
-  }
-};
+  const label = LABELS[visibility] && <span className="ml-auto shrink-0 text-sm text-muted-foreground">{LABELS[visibility]}</span>;
+  const post = (
+    <>
+      <Link to={`/article/${id}`} className="group mt-0.5 block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card">
+        <h2 className={cn("leading-snug [text-wrap:pretty] group-hover:underline", isLongRead ? "mt-1 text-2xl leading-tight" : "text-lg tracking-normal")}>{title}</h2>
+        <p className={cn("mt-1 leading-normal", image ? "line-clamp-3" : isLongRead ? "mt-2 line-clamp-2 text-muted-foreground" : "line-clamp-6")}>{excerpt}</p>
+        {image && <img src={image} alt="" loading="lazy" className="mt-3 aspect-[16/10] w-full rounded-xl border bg-muted object-cover" />}
+      </Link>
 
-const handleBookmark = async () => {
-  try {
-    if (isBookmarked) {
-      await unbookmarkArticle(id); // backend call
-      setIsBookmarked(false);
-      onChange?.(id, { isBookmarked: false });
-      toast({ description: "Removed from bookmarks" });
-    } else {
-      await bookmarkArticle(id); // backend call
-      setIsBookmarked(true);
-      onChange?.(id, { isBookmarked: true });
-      toast({ description: "Added to bookmarks 📚" });
-    }
-  } catch (err) {
-    toast({
-      description: "Failed to update bookmark",
-      variant: "destructive",
-    });
-  }
-};
-
-  const handleShare = async () => {
-    const url = `${window.location.origin}/article/${id}`;
-    
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: title,
-          text: excerpt,
-          url: url,
-        });
-      } catch (error) {
-        // User cancelled sharing or share failed
-      }
-    } else {
-      // Fallback to clipboard
-      try {
-        await navigator.clipboard.writeText(url);
-        toast({
-          description: "Article link copied to clipboard! 🔗",
-        });
-      } catch (error) {
-        toast({
-          description: "Failed to copy link",
-          variant: "destructive",
-        });
-      }
-    }
-  };
-
-  const handleComment = () => {
-    // Navigate to article with comment section focused
-    window.location.href = `/article/${id}#comments`;
-  };
-  return (
-    <Card className="border-border bg-card hover:shadow-elegant transition-smooth">
-      <div className="p-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <Avatar className="h-8 w-8">
-            <AvatarImage src={author.avatar} />
-            <AvatarFallback>{author.name.charAt(0)}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1">
-            <Link
-              to={`/profile/${author.id}`}
-              className="text-sm font-medium text-foreground hover:text-primary transition-smooth"
-            >
-              {author.name}
-            </Link>
-            <div className="text-xs text-muted-foreground">
-              {publishedAt} · {readTime} min read
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="flex-1">
-            <Link to={`/article/${id}`}>
-              <h2 className="text-xl font-semibold text-foreground mb-2 hover:text-primary transition-smooth line-clamp-2">
-                {title}
-              </h2>
-              <p className="text-muted-foreground text-sm mb-4 line-clamp-3 leading-relaxed">
-                {excerpt}
-              </p>
-            </Link>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleLike}
-                  className={`text-xs ${
-                    isLiked ? "text-red-500" : "text-muted-foreground"
-                  } hover:text-red-500 transition-smooth`}
-                >
-                  <Heart size={16} className={isLiked ? "fill-current" : ""} />
-                  <span className="ml-1">{likes}</span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleComment}
-                  className="text-xs text-muted-foreground hover:text-foreground transition-smooth"
-                >
-                  <MessageCircle size={16} />
-                  <span className="ml-1">{comments}</span>
-                </Button>
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleBookmark}
-                  className={`${
-                    isBookmarked ? "text-primary" : "text-muted-foreground"
-                  } hover:text-primary transition-smooth`}
-                >
-                  <Bookmark size={16} className={isBookmarked ? "fill-current" : ""} />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleShare}
-                  className="text-muted-foreground hover:text-foreground transition-smooth"
-                >
-                  <Share size={16} />
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {image && (
-            <div className="hidden sm:block w-32 h-32 rounded-lg overflow-hidden bg-muted shrink-0 ml-6">
-              <img src={image} alt={title} className="w-full h-full object-cover" />
-            </div>
-          )}
-        </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[0.9375rem] text-muted-foreground">
+        {hideAuthor && <TimeAgo date={publishedAt} />}
+        <span>{readTime} min read</span>
+        {tags.map((tag) => <TagLink key={tag} name={tag} />)}
+        {hideAuthor && label}
       </div>
-    </Card>
+
+      <ArticleActions article={article} commentsOpen={commentsOpen} onComment={() => setCommentsOpen(!commentsOpen)} />
+    </>
+  );
+
+  return (
+    <article className="px-4 pb-2 pt-4 sm:px-6">
+      {hideAuthor ? post : (
+        <ThreadRow
+          line={commentsOpen}
+          avatar={<Link to={profile} tabIndex={-1} aria-hidden="true"><UserAvatar user={author} className="h-10 w-10" /></Link>}
+        >
+          <div className="flex items-baseline gap-2">
+            <Link to={profile} className="truncate font-bold hover:underline">{author.name}</Link>
+            <TimeAgo date={publishedAt} />
+            {label}
+          </div>
+          {post}
+        </ThreadRow>
+      )}
+      {commentsOpen && <Comments article={article} autoFocus className="pb-3 pt-2" />}
+    </article>
   );
 };
 
