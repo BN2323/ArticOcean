@@ -1,12 +1,12 @@
 const express = require("express");
-const router = express.Router();
 const followController = require("../controllers/followController");
-const authenticate = require("../middlewares/authMiddleware"); // your auth middleware
+const auth = require("../middlewares/authMiddleware");
+const validate = require("../middlewares/validate");
+const { idParam } = require("../validation/schemas");
 
-// Follow a user
-router.post("/:id/follow", authenticate, followController.followUser);
+const router = express.Router();
 
-// Unfollow a user
-router.delete("/:id/unfollow", authenticate, followController.unfollowUser);
+router.post("/:id/follow", auth, validate({ params: idParam }), followController.followUser);
+router.delete("/:id/unfollow", auth, validate({ params: idParam }), followController.unfollowUser);
 
 module.exports = router;

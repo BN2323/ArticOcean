@@ -1,167 +1,69 @@
-const { Article, User, Like, Bookmark , Comment} = require("../models");
-const generateExcerpt = require("../utils/generateExcerpt");
-const cloudinary = require('../utils/cloudinary');
-const getReadTime = require("../utils/getReadTime");
-const sendServerError = require("../utils/sendServerError");
-const { parseVisibility, listedWhere, findVisibleArticle } = require("../utils/articleVisibility");
+const { Article, User, Like, Bookmark, Comment } = require("../models");
+const cloudinary = require("../utils/cloudinary");
+const { cleanHtml, makeExcerpt, getReadTime } = require("../utils/articleText");
+const { visibilityFields, findVisibleArticle, findOwnArticle } = require("../utils/articleVisibility");
 
-// exports.createArticle = async (req, res) => {
-//   try {
-//     const { title, content, thumbnail } = req.body;
-//     const excerpt = generateExcerpt(content); // Generate excerpt from content
-//     const article = await Article.create({ title, excerpt, content, thumbnail, authorId: req.user.id });
-//     console.log("Article created:", article.toJSON());
-//     res.status(201).json(article);
-//   } catch (error) {
-//     res.status(500).json({ message: "Error creating article", error });
-//   }
-// };
+const saveThumbnail = async (thumbnail) => {
+  if (!thumbnail?.startsWith("data:image/")) return thumbnail;
+  const { secure_url } = await cloudinary.uploader.upload(thumbnail, { folder: "thumbnails" });
+  return secure_url;
+};
+
+const toFields = async ({ title, content, thumbnail, visibility }) => {
+  const fields = { ...visibilityFields(visibility) };
+  if (title !== undefined) fields.title = title;
+  if (content !== undefined) {
+    fields.content = cleanHtml(content);
+    fields.excerpt = makeExcerpt(fields.content);
+  }
+  if (thumbnail !== undefined) fields.thumbnail = await saveThumbnail(thumbnail);
+  return fields;
+};
 
 exports.createArticle = async (req, res) => {
-  try {
-    const { title, content, thumbnail } = req.body;
-
-    const { visibility, status, message } = parseVisibility(req.body.visibility);
-    if (status) return res.status(status).json({ message });
-
-    let uploadedThumbnailUrl = '';
-
-    if (thumbnail && thumbnail.startsWith('data:image')) {
-      // Upload base64 string to Cloudinary
-      const uploadRes = await cloudinary.uploader.upload(thumbnail, {
-        folder: 'thumbnails',
-      });
-      uploadedThumbnailUrl = uploadRes.secure_url;
-    } else {
-      uploadedThumbnailUrl = thumbnail; // assume it's already a valid URL
-    }
-
-    const excerpt = generateExcerpt(content);
-    const article = await Article.create({
-      title,
-      excerpt,
-      content,
-      thumbnail: uploadedThumbnailUrl,
-      visibility,
-      authorId: req.user.id,
-    });
-
-    res.status(201).json(article);
-  } catch (error) {
-    // The raw error can hold the article body, so log only what kind of error it was.
-    console.error("Error creating article:", error.name, error.original?.code ?? error.code ?? error.http_code);
-    res.status(500).json({ message: "Error creating article" });
-  }
+  const article = await Article.create({ ...(await toFields(req.valid.body)), authorId: req.user.id });
+  res.status(201).json(article);
 };
 
 exports.getArticle = async (req, res) => {
-  try {
-    console.log("Fetching article with ID:", req.params.id);
-    console.log("Current user ID:", req.user?.id);
-    const article = await findVisibleArticle(req.params.id, req.user.id, {
-      include: [
-        {
-          model: Comment,
-          as: "comments", // must match the association alias
-          include: [
-            {
-              model: User,
-              as: "commenter", // must match the alias
-              attributes: ["id", "username", "name", "avatar"],
-            },
-          ],
-          order: [["createdAt", "ASC"]],
-        },
-        {
-          model: User,
-          as: "author",
-          attributes: ["id", "username", "name", "avatar"],
-        },
-        {
-          model: User,
-          as: "likers", // users who liked
-          required: false,
-          attributes: ["id"],
-          through: {
-            attributes: ["id"],
-          },
-        },
-        {
-          model: User,
-          as: "bookmarkers", // users who bookmarked
-          required: false,
-          attributes: ["id"],
-          through: {
-            attributes: ["id"],
-          },
-        },
-      ],
-    });
+  const viewerId = req.user?.id;
+  const article = await findVisibleArticle(req.valid.params.id, viewerId, {
+    include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar", "bio"] }],
+  });
 
-    if (!article) return res.status(404).json({ message: "Article not found" });
+  const articleId = article.id;
+  const mine = viewerId && { where: { articleId, userId: viewerId } };
+  const [comments, likeCount, bookmarkCount, liked, bookmarked] = await Promise.all([
+    Comment.findAll({
+      where: { articleId },
+      include: [{ model: User, as: "commenter", attributes: ["id", "username", "name", "avatar"] }],
+      order: [["createdAt", "ASC"], ["id", "ASC"]],
+    }),
+    Like.count({ where: { articleId } }),
+    Bookmark.count({ where: { articleId } }),
+    mine && Like.count(mine),
+    mine && Bookmark.count(mine),
+  ]);
 
-    const articleJSON = article.toJSON();
-
-    // Count total likes and bookmarks
-    articleJSON.likeCount = articleJSON.likers ? articleJSON.likers.length : 0;
-    articleJSON.bookmarkCount = articleJSON.bookmarkers ? articleJSON.bookmarkers.length : 0;
-
-    // Check if current user liked or bookmarked
-    articleJSON.isLiked = articleJSON.likers && articleJSON.likers.some(user => user.id === req.user.id);
-    articleJSON.isBookmarked = articleJSON.bookmarkers && articleJSON.bookmarkers.some(user => user.id === req.user.id);
-
-    articleJSON.readTime = getReadTime(articleJSON.content);
-
-    // Remove user arrays to keep response clean
-    delete articleJSON.likers;
-    delete articleJSON.bookmarkers;
-
-    res.json(articleJSON);
-  } catch (error) {
-    sendServerError(res, "Error fetching article", error);
-  }
+  res.json({
+    ...article.toJSON(),
+    comments,
+    likeCount,
+    bookmarkCount,
+    isLiked: Boolean(liked),
+    isBookmarked: Boolean(bookmarked),
+    readTime: getReadTime(article.content),
+  });
 };
 
 exports.updateArticle = async (req, res) => {
-  try {
-    const article = await findVisibleArticle(req.params.id, req.user.id);
-    if (!article) return res.status(404).json({ message: "Article not found" });
-    if (article.authorId !== req.user.id) return res.status(403).json({ message: "Forbidden" });
-
-    const { title, content, thumbnail } = req.body;
-    const { visibility, status, message } = parseVisibility(req.body.visibility);
-    if (status) return res.status(status).json({ message });
-
-    await article.update({ title, content, thumbnail, ...(visibility && { visibility }) });
-    res.json(article);
-  } catch (error) {
-    sendServerError(res, "Error updating article", error);
-  }
+  const article = await findOwnArticle(req.valid.params.id, req.user.id);
+  await article.update(await toFields(req.valid.body));
+  res.json(article);
 };
 
 exports.deleteArticle = async (req, res) => {
-  try {
-    const article = await findVisibleArticle(req.params.id, req.user.id);
-    if (!article) return res.status(404).json({ message: "Article not found" });
-    if (article.authorId !== req.user.id) return res.status(403).json({ message: "Forbidden" });
-
-    await article.destroy();
-    res.json({ message: "Article deleted" });
-  } catch (error) {
-    sendServerError(res, "Error deleting article", error);
-  }
+  const article = await findOwnArticle(req.valid.params.id, req.user.id);
+  await article.destroy();
+  res.json({ message: "Article deleted" });
 };
-
-exports.getArticlesByUser = async (req, res) => {
-  try {
-    const articles = await Article.findAll({
-      where: { authorId: req.params.userId, ...listedWhere() },
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-    res.json(articles);
-  } catch (error) {
-    sendServerError(res, "Error fetching articles", error);
-  }
-};
-

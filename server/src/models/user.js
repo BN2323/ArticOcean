@@ -46,7 +46,7 @@ module.exports = (sequelize) => {
     bio: DataTypes.TEXT,
     avatar: DataTypes.STRING,
     location: DataTypes.STRING,
-    joinDate: DataTypes.DATE,   // stored as a Date, format in frontend
+    joinDate: DataTypes.DATE,
     website: DataTypes.STRING,
   }, {
     hooks: {
@@ -65,7 +65,6 @@ module.exports = (sequelize) => {
     return await bcrypt.compare(password, this.password);
   };
 
-  // Runs whenever a user is sent with res.json, so the hash never leaves the server.
   User.prototype.toJSON = function() {
     const { password, ...safeUser } = this.get({ plain: true });
     return safeUser;

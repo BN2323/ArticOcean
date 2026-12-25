@@ -1,8 +1,9 @@
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 
-const JWT_SECRET = process.env.JWT_SECRET?.trim();
+const isTest = process.env.NODE_ENV === "test";
+const JWT_SECRET = isTest ? "test-only-secret" : process.env.JWT_SECRET?.trim();
 
-// These are public (the .env.example placeholder and the old built-in default), so they count as missing.
+// Published in this repository, so never safe to use.
 const PUBLIC_SECRETS = ["replace-with-a-long-random-string", "mysecretkey"];
 
 if (!JWT_SECRET || PUBLIC_SECRETS.includes(JWT_SECRET)) {
@@ -19,7 +20,8 @@ module.exports = {
     DB_USER: process.env.DB_USER,
     DB_PASS: process.env.DB_PASS,
     DB_HOST: process.env.DB_HOST,
-    DB_DIALECT: "mysql",
+    DB_DIALECT: isTest ? "sqlite" : "mysql",
   },
   JWT_SECRET,
+  CORS_ORIGINS: (process.env.CORS_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean),
 };

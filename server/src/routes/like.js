@@ -1,9 +1,12 @@
 const express = require("express");
-const router = express.Router();
-const authMiddleware = require("../middlewares/authMiddleware");
 const likeController = require("../controllers/likeController");
+const auth = require("../middlewares/authMiddleware");
+const validate = require("../middlewares/validate");
+const { articleIdParam } = require("../validation/schemas");
 
-router.post("/:articleId/like", authMiddleware, likeController.likeArticle);
-router.delete("/:articleId/like", authMiddleware, likeController.unlikeArticle);
+const router = express.Router();
+
+router.post("/:articleId/like", auth, validate({ params: articleIdParam }), likeController.likeArticle);
+router.delete("/:articleId/like", auth, validate({ params: articleIdParam }), likeController.unlikeArticle);
 
 module.exports = router;

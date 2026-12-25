@@ -1,149 +1,25 @@
-const { Article, User, Follow, Like, Bookmark } = require("../models");
-const { Op } = require("sequelize");
-const enrichArticles = require("../utils/enrichArticles");
-const sendServerError = require("../utils/sendServerError");
+const { Follow, Like, Bookmark } = require("../models");
+const { listArticles, listSavedArticles } = require("../services/articleList");
 const { listedWhere, visibleWhere } = require("../utils/articleVisibility");
+const { sendPage } = require("../utils/pagination");
 
-// exports.getFeed = async (req, res) => {
-//   try {
-//     const currentUserId = req.user.id; // from auth middleware
-
-//     // Get the list of IDs the current user follows
-//     const following = await Follow.findAll({
-//       where: { followerId: currentUserId },
-//       attributes: ['followingId']
-//     });
-
-//     const followingIds = following.map(f => f.followingId);
-
-//     console.log("Following IDs:", followingIds);
-
-//     // Query articles from followed users
-//     const followedArticles = await Article.findAll({
-//       where: { authorId: { [Op.in]: followingIds } },
-//       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-//     });
-
-//     // Query articles from other users
-//     const otherArticles = await Article.findAll({
-//       where: { authorId: { [Op.notIn]: followingIds } },
-//       include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-//     });
-
-//     res.json({ followedArticles, otherArticles });
-
-//   } catch (err) {
-//     res.status(500).json({ message: "Failed to load feed", error: err });
-//   }
-// };
 exports.getFeed = async (req, res) => {
-  try {
-    const currentUserId = req.user.id;
-
-    const following = await Follow.findAll({
-      where: { followerId: currentUserId },
-      attributes: ['followingId']
-    });
-    const followingIds = following.map(f => f.followingId);
-
-    const followedArticles = await Article.findAll({
-      where: { authorId: { [Op.in]: followingIds }, ...listedWhere() },
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-
-    const otherArticles = await Article.findAll({
-      where: { authorId: { [Op.notIn]: followingIds }, ...listedWhere() },
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-
-    const enrichedFollowed = await enrichArticles(followedArticles, currentUserId);
-    const enrichedOther = await enrichArticles(otherArticles, currentUserId);
-    const feeds = [...enrichedFollowed, ...enrichedOther];
-
-    res.json(feeds.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-  } catch (err) {
-    sendServerError(res, "Failed to load feed", err);
-  }
-};
-
-exports.getLikedArticles = async (req, res) => {
-  try {
-    const currentUserId = req.user.id;
-
-    const likedArticles = await req.user.getLikedArticles({
-      where: visibleWhere(currentUserId),
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-
-    const enriched = await enrichArticles(likedArticles, currentUserId);
-
-    res.json({ liked: enriched });
-  } catch (err) {
-    sendServerError(res, "Failed to load liked articles", err);
-  }
+  const { sort, ...page } = req.valid.query;
+  sendPage(res, await listArticles({ where: listedWhere(), viewerId: req.user?.id, page, sort }), page);
 };
 
 exports.getFollowingArticles = async (req, res) => {
-  try {
-    const currentUserId = req.user.id;
-
-    const following = await Follow.findAll({
-      where: { followerId: currentUserId },
-      attributes: ['followingId']
-    });
-    const followingIds = following.map(f => f.followingId);
-
-    const followedArticles = await Article.findAll({
-      where: { authorId: { [Op.in]: followingIds }, ...listedWhere() },
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-
-
-    const enrichedFollowed = await enrichArticles(followedArticles, currentUserId);
-
-    res.json(enrichedFollowed.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-  } catch (err) {
-    sendServerError(res, "Failed to load feed", err);
-  }
+  const page = req.valid.query;
+  const following = await Follow.findAll({ where: { followerId: req.user.id }, attributes: ["followingId"], raw: true });
+  const where = { authorId: following.map((f) => f.followingId), ...listedWhere() };
+  sendPage(res, await listArticles({ where, viewerId: req.user.id, page }), page);
 };
 
-exports.getLikedArticles = async (req, res) => {
-  try {
-    const currentUserId = req.user.id;
-
-    const likedArticles = await req.user.getLikedArticles({
-      where: visibleWhere(currentUserId),
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-
-    const enriched = await enrichArticles(likedArticles, currentUserId);
-
-    res.json(enriched);
-  } catch (err) {
-    sendServerError(res, "Failed to load liked articles", err);
-  }
+const savedList = (Model) => async (req, res) => {
+  const page = req.valid.query;
+  const saved = await listSavedArticles(Model, { where: visibleWhere(req.user.id), userId: req.user.id, page });
+  sendPage(res, saved, page);
 };
 
-
-exports.getBookmarkedArticles = async (req, res) => {
-  try {
-    const currentUserId = req.user.id;
-
-    const bookmarked = await req.user.getBookmarkedArticles({
-      where: visibleWhere(currentUserId),
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-
-    const enriched = await enrichArticles(bookmarked, currentUserId);
-
-    res.json(enriched);
-  } catch (err) {
-    sendServerError(res, "Failed to load bookmarked articles", err);
-  }
-};
+exports.getLikedArticles = savedList(Like);
+exports.getBookmarkedArticles = savedList(Bookmark);

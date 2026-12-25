@@ -1,36 +1,18 @@
-// routes/cloudinarySignature.js
-const express = require('express');
-const crypto = require('crypto');
-const dotenv = require('dotenv');  
-const authMiddleware = require('../middlewares/authMiddleware');
-
-dotenv.config();
+const express = require("express");
+const cloudinary = require("../utils/cloudinary");
+const auth = require("../middlewares/authMiddleware");
+const validate = require("../middlewares/validate");
+const { uploadFolder } = require("../validation/schemas");
 
 const router = express.Router();
 
-// Only these exact values are signed. Free text could add other upload options
-// (such as public_id) and overwrite someone else's image.
-const ALLOWED_FOLDERS = ['avatars', 'thumbnails'];
-
-router.get('/signature', authMiddleware, (req, res) => {
-  const timestamp = Math.round(new Date().getTime() / 1000);
-  const folder = req.query.folder || 'thumbnails';
-  if (!ALLOWED_FOLDERS.includes(folder)) return res.status(400).json({ message: 'Invalid folder' });
-
-  const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
-  const signature = crypto
-    .createHash('sha1')
-    .update(paramsToSign + process.env.CLOUDINARY_API_SECRET)
-    .digest('hex');
-
-    console.log("Cloudinary Name:", process.env.CLOUDINARY_CLOUD_NAME);
-  res.json({
-    timestamp,
-    signature,
-    apiKey: process.env.CLOUDINARY_API_KEY,
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME,
-    folder,
-  });
+// Only fixed folders are signed, so nobody can add other upload options.
+router.get("/signature", auth, validate({ query: uploadFolder }), (req, res) => {
+  const { folder } = req.valid.query;
+  const timestamp = Math.round(Date.now() / 1000);
+  const { cloud_name: cloudName, api_key: apiKey, api_secret: secret } = cloudinary.config();
+  const signature = cloudinary.utils.api_sign_request({ folder, timestamp }, secret);
+  res.json({ timestamp, signature, apiKey, cloudName, folder });
 });
 
 module.exports = router;
