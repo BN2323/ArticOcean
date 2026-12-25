@@ -80,7 +80,11 @@ Run `npm run migrate` again whenever new files appear in `migrations`.
 
 ## Deploy
 
-Use a host that can build `server/Dockerfile`. Tables are created and updated when the server starts. Set the values from `.env.example` in the host's settings, and check these:
+Every push runs the tests on GitHub. When a change reaches `main` and the tests pass, [Render](https://render.com) deploys it using `render.yaml`.
+
+To set it up, create an empty PostgreSQL database online, then choose **New > Blueprint** in Render and pick this repository. It asks for the values it needs.
+
+Any other host works too if it can build `server/Dockerfile`. Tables are created and updated when the server starts. Set the values from `.env.example` in the host's settings, and check these:
 
 | Setting | Value online |
 | --- | --- |
