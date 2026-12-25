@@ -25,5 +25,6 @@ module.exports = (sequelize) => {
       allowNull: false,
       defaultValue: "public",
     },
+    publishedAt: DataTypes.DATE,
   });
 };

@@ -1,4 +1,6 @@
 const { z } = require("zod");
+const { isBlank } = require("../utils/articleText");
+const cursor = require("../utils/cursor");
 
 const id = z.coerce.number("Invalid id").int("Invalid id").positive("Invalid id");
 const text = (name, max) =>
@@ -21,23 +23,47 @@ const newPassword = z.string("Password is required").min(8, "Password must be at
 const website = optionalText("Website", 255).transform((v) => v?.replace(/^https?:\/\//i, ""));
 
 const content = z.string("Content is required").max(5_000_000, "The article is too long")
-  .refine((v) => /<img/i.test(v) || v.replace(/<[^>]*>|&nbsp;/g, "").trim(), "Content is required");
+  .refine((v) => !isBlank(v), "Content is required");
 
 const thumbnail = z.union([z.string().regex(/^data:image\//), webImage("Thumbnail")], "Thumbnail must be an image").nullish();
 const visibility = z.string().toLowerCase()
   .pipe(z.enum(["public", "unlisted", "private"], "Visibility must be Public, Unlisted or Private."));
 
-const article = z.object({ title: text("Title", 255), content, thumbnail, visibility: visibility.optional() });
+const tag = z.string("Tags must be text").transform((v) => v.normalize("NFC").replace(/^\s*#+/, "").replace(/\s+/g, " ").trim().toLowerCase())
+  .pipe(z.string().min(1, "A tag cannot be empty").max(30, "A tag can have at most 30 characters"));
+const tags = z.array(tag, "Tags must be a list").transform((list) => [...new Set(list)])
+  .refine((list) => list.length <= 5, "Use at most 5 tags");
+
+const article = z.object({ title: text("Title", 255), content, thumbnail, visibility: visibility.optional(), tags: tags.optional() });
+const draft = article.extend({
+  title: z.string("Title must be text").trim().max(255, "Title must be at most 255 characters"),
+  content: z.string("Content must be text").max(5_000_000, "The article is too long"),
+});
+
+const page = z.object({
+  page: z.coerce.number("Page must be a number").int().min(1, "Page starts at 1").max(100_000).default(1),
+  limit: z.coerce.number("Limit must be a number").int().min(1).max(50, "Limit can be at most 50").default(20),
+});
+const scroll = page.extend({
+  cursor: z.string().transform((value, ctx) => {
+    const position = cursor.read(value);
+    if (!position) ctx.addIssue({ code: "custom", message: "Invalid cursor" });
+    return position;
+  }).optional(),
+});
+const feed = scroll.extend({
+  sort: z.enum(["latest", "trending"], "Sort must be latest or trending").default("latest"),
+  q: z.string().trim().max(100, "Search for at most 100 characters").optional(),
+  tag: tag.optional(),
+}).refine((v) => !(v.cursor && v.sort === "trending"), "Trending uses page, not cursor");
 
 module.exports = {
   idParam: z.object({ id }),
   articleIdParam: z.object({ articleId: id }),
   commentIdParam: z.object({ commentId: id }),
-  page: z.object({
-    page: z.coerce.number("Page must be a number").int().min(1, "Page starts at 1").max(100_000).default(1),
-    limit: z.coerce.number("Limit must be a number").int().min(1).max(50, "Limit can be at most 50").default(20),
-  }),
-  sort: z.object({ sort: z.enum(["latest", "trending"], "Sort must be latest or trending").default("latest") }),
+  page,
+  scroll,
+  feed,
   register: z.object({
     username,
     password: newPassword,
@@ -56,7 +82,8 @@ module.exports = {
     website,
   }),
   createArticle: article,
-  updateArticle: article.partial(),
+  createDraft: draft.partial(),
+  updateArticle: draft.partial(),
   comment: z.object({ content: text("Comment", 2000) }),
   uploadFolder: z.object({ folder: z.enum(["avatars", "thumbnails"], "Invalid folder").default("thumbnails") }),
 };

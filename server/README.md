@@ -8,7 +8,8 @@ REST API for ArticOcean, a website for writing, reading and discussing articles.
 
 - Accounts with hashed passwords and token login, limited after 10 failed tries
 - Public, unlisted and private articles, with likes, bookmarks, comments and follows
-- Feeds in pages, sorted by latest or trending
+- Drafts, tags and search
+- Feeds with infinite scrolling, sorted by latest or trending
 - Checked input, cleaned article HTML and the same error format everywhere
 - Database migrations and automated tests
 

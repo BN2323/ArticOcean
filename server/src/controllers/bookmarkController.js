@@ -1,6 +1,6 @@
 const { Bookmark } = require("../models");
 const HttpError = require("../utils/HttpError");
-const { findVisibleArticle } = require("../utils/articleVisibility");
+const { findVisibleArticle } = require("../utils/articleAccess");
 
 exports.bookmarkArticle = async (req, res) => {
   const article = await findVisibleArticle(req.valid.params.articleId, req.user.id);

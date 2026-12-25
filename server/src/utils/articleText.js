@@ -14,6 +14,8 @@ const ENTITIES = { "&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39
 const toPlainText = (html) =>
   (html || "").replace(/<[^>]*>/g, " ").replace(/&(?:nbsp|lt|gt|quot|#39|amp);/g, (e) => ENTITIES[e]).replace(/\s+/g, " ").trim();
 
+const isBlank = (html) => !/<img/i.test(html) && !toPlainText(html);
+
 const makeExcerpt = (html, maxLength = 160) => {
   const letters = [...toPlainText(html)];
   return letters.length <= maxLength ? letters.join("") : letters.slice(0, maxLength - 3).join("").trimEnd() + "...";
@@ -21,4 +23,4 @@ const makeExcerpt = (html, maxLength = 160) => {
 
 const getReadTime = (html) => Math.max(1, Math.ceil(toPlainText(html).split(" ").filter(Boolean).length / WORDS_PER_MINUTE));
 
-module.exports = { cleanHtml, makeExcerpt, getReadTime };
+module.exports = { cleanHtml, isBlank, makeExcerpt, getReadTime };

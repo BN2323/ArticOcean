@@ -26,6 +26,7 @@ app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle
 app.use("/api/feed", require("./routes/feeds"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/article", require("./routes/articles"));
+app.use("/api/tags", require("./routes/tags"));
 app.use("/api/user", require("./routes/users"));
 app.use("/api/follow", require("./routes/follow"));
 app.use("/api/cloudinary", require("./routes/cloudinarySignature"));

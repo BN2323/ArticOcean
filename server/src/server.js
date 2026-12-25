@@ -1,7 +1,6 @@
 const app = require("./app");
 const config = require("./config/config");
 const { sequelize } = require("./models");
-const { checkVisibilityColumn } = require("./utils/articleVisibility");
 
 const start = async () => {
   try {
@@ -11,10 +10,9 @@ const start = async () => {
     process.exit(1);
   }
 
-  try {
-    await checkVisibilityColumn();
-  } catch {
-    console.error("The database has no tables yet. Run this first: npm run migrate");
+  const columns = await sequelize.getQueryInterface().describeTable("Articles").catch(() => ({}));
+  if (!columns.publishedAt) {
+    console.error("The database is not up to date. Run this first: npm run migrate");
     process.exit(1);
   }
 

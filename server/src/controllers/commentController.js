@@ -1,6 +1,6 @@
 const { Comment, User } = require("../models");
 const HttpError = require("../utils/HttpError");
-const { findVisibleArticle } = require("../utils/articleVisibility");
+const { findVisibleArticle } = require("../utils/articleAccess");
 const { toQuery, sendPage } = require("../utils/pagination");
 
 const COMMENTER = { model: User, as: "commenter", attributes: ["id", "username", "name", "avatar"] };

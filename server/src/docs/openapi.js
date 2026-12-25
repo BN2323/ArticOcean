@@ -15,9 +15,16 @@ const paging = [
   query("page", { type: "integer", minimum: 1, default: 1 }),
   query("limit", { type: "integer", minimum: 1, maximum: 50, default: 20 }),
 ];
+const scrolling = [...paging, query("cursor", { type: "string", description: "X-Next-Cursor from the last answer. Replaces page." })];
 const pageHeaders = Object.fromEntries(
   ["X-Total-Count", "X-Total-Pages", "X-Page", "X-Limit"].map((name) => [name, { schema: integer }])
 );
+const scrollHeaders = {
+  ...pageHeaders,
+  "X-Next-Cursor": { schema: string, description: "Send as cursor to load more. Missing on the last page." },
+};
+
+const tags = { type: "array", items: string };
 
 const signedIn = [{ bearerAuth: [] }];
 const optional = [{}, { bearerAuth: [] }];
@@ -30,19 +37,19 @@ const ERRORS = {
   409: "Username or email already used",
   413: "Too large",
   429: "Too many failed tries",
-  503: "Database needs updating",
 };
 const errors = (...codes) =>
   Object.fromEntries(codes.map((code) => [code, { description: ERRORS[code], ...json(ref("Error")) }]));
 
-const operation = (tag, summary, { security, parameters, body, ok = 200, returns, paged, fails = [] }) => ({
+const operation = (tag, summary, { security, parameters, body, ok = 200, returns, paged, scrolls, fails = [] }) => ({
   tags: [tag],
   summary,
   ...(security && { security }),
   ...(parameters && { parameters }),
   ...(body && { requestBody: { required: true, ...json(ref(body)) } }),
   responses: {
-    [ok]: { description: ok === 201 ? "Created" : "OK", ...json(returns ?? ref("Message")), ...(paged && { headers: pageHeaders }) },
+    [ok]: { description: ok === 201 ? "Created" : "OK", ...json(returns ?? ref("Message")), ...(paged && { headers: pageHeaders }),
+      ...(scrolls && { headers: scrollHeaders }), },
     ...errors(...fails),
   },
 });
@@ -53,6 +60,7 @@ const articleFields = {
   content: { type: "string", description: "HTML. Unsafe code is removed." },
   thumbnail: { type: ["string", "null"], description: "Image address, or data:image/... to upload" },
   visibility: { type: "string", enum: ["public", "unlisted", "private"], default: "public" },
+  tags: { type: "array", items: { type: "string", maxLength: 30 }, maxItems: 5 },
 };
 const articleBase = {
   id: integer,
@@ -61,6 +69,7 @@ const articleBase = {
   thumbnail: nullable,
   visibility: articleFields.visibility,
   authorId: integer,
+  publishedAt: { type: ["string", "null"], format: "date-time", description: "Empty for drafts" },
   createdAt: date,
   updatedAt: date,
 };
@@ -84,14 +93,19 @@ module.exports = {
     "/feed": {
       get: operation("Feed", "Public articles", {
         security: optional,
-        parameters: [...paging, query("sort", { type: "string", enum: ["latest", "trending"], default: "latest" })],
+        parameters: [
+          ...scrolling,
+          query("sort", { type: "string", enum: ["latest", "trending"], default: "latest" }),
+          query("q", { type: "string", maxLength: 100, description: "Search titles, text and writers" }),
+          query("tag", { type: "string" }),
+        ],
         returns: list("ArticleCard"),
-        paged: true,
+        scrolls: true,
         fails: [400],
       }),
     },
     "/feed/following": {
-      get: operation("Feed", "Articles from people you follow", { security: signedIn, parameters: paging, returns: list("ArticleCard"), paged: true, fails: [400, 401] }),
+      get: operation("Feed", "Articles from people you follow", { security: signedIn, parameters: scrolling, returns: list("ArticleCard"), scrolls: true, fails: [400, 401] }),
     },
     "/feed/liked": {
       get: operation("Feed", "Articles you liked", { security: signedIn, parameters: paging, returns: list("ArticleCard"), paged: true, fails: [400, 401] }),
@@ -100,12 +114,23 @@ module.exports = {
       get: operation("Feed", "Articles you bookmarked", { security: signedIn, parameters: paging, returns: list("ArticleCard"), paged: true, fails: [400, 401] }),
     },
     "/article": {
-      post: operation("Articles", "Publish an article", { security: signedIn, body: "NewArticle", ok: 201, returns: ref("Article"), fails: [400, 401, 413, 503] }),
+      post: operation("Articles", "Publish an article", { security: signedIn, body: "NewArticle", ok: 201, returns: ref("Article"), fails: [400, 401, 413] }),
+    },
+    "/article/drafts": {
+      get: operation("Articles", "Your drafts, last changed first", { security: signedIn, parameters: paging, returns: list("Draft"), paged: true, fails: [400, 401] }),
+      post: operation("Articles", "Save a new draft", { security: signedIn, body: "ArticleChanges", ok: 201, returns: ref("Article"), fails: [400, 401, 413] }),
+    },
+    "/article/{id}/publish": {
+      parameters: [pathId("id")],
+      post: operation("Articles", "Publish your draft", { security: signedIn, returns: ref("Article"), fails: [400, 401, 403, 404] }),
+    },
+    "/tags": {
+      get: operation("Feed", "The 20 most used tags", { returns: { type: "array", items: object({ name: string, articles: integer }) } }),
     },
     "/article/{id}": {
       parameters: [pathId("id")],
       get: operation("Articles", "Read an article", { security: optional, returns: ref("ArticleDetail"), fails: [400, 404] }),
-      put: operation("Articles", "Change your article", { security: signedIn, body: "ArticleChanges", returns: ref("Article"), fails: [400, 401, 403, 404, 413, 503] }),
+      put: operation("Articles", "Change your article or draft", { security: signedIn, body: "ArticleChanges", returns: ref("Article"), fails: [400, 401, 403, 404, 413] }),
       delete: operation("Articles", "Delete your article", { security: signedIn, fails: [400, 401, 403, 404] }),
     },
     "/{articleId}/comment": {
@@ -137,7 +162,7 @@ module.exports = {
     },
     "/user/{id}/articles": {
       parameters: [pathId("id")],
-      get: operation("Users", "A user's articles", { security: optional, parameters: paging, returns: list("ArticleCard"), paged: true, fails: [400, 404] }),
+      get: operation("Users", "A user's articles", { security: optional, parameters: scrolling, returns: list("ArticleCard"), scrolls: true, fails: [400, 404] }),
     },
     "/follow/{id}/follow": {
       parameters: [pathId("id")],
@@ -190,9 +215,11 @@ module.exports = {
       }),
       NewArticle: object(articleFields, ["title", "content"]),
       ArticleChanges: object(articleFields),
-      Article: object({ ...articleBase, content: string }),
+      Article: object({ ...articleBase, content: string, tags }),
+      Draft: object({ id: integer, title: string, excerpt: string, thumbnail: nullable, visibility: articleFields.visibility, createdAt: date, updatedAt: date }),
       ArticleCard: object({
         ...articleBase,
+        tags,
         author: ref("Person"),
         readTime: { type: "integer", description: "Minutes" },
         totalLikes: integer,
@@ -204,6 +231,7 @@ module.exports = {
       ArticleDetail: object({
         ...articleBase,
         content: string,
+        tags,
         author: { allOf: [ref("Person"), object({ bio: nullable })] },
         comments: list("Comment"),
         readTime: { type: "integer", description: "Minutes" },

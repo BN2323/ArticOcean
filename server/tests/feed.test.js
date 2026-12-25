@@ -33,7 +33,7 @@ test("uses the same number of queries for 2 articles or 25", async () => {
   const small = await load(2);
   const large = await load(25);
   assert.equal(large, small);
-  assert.ok(large <= 8, `used ${large} queries`);
+  assert.ok(large <= 9, `used ${large} queries`);
 });
 
 test("likes and bookmarks show up in totals, trending and saved lists", async () => {

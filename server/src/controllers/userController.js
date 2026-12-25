@@ -1,13 +1,13 @@
 const { User, Article, Like, Follow } = require("../models");
 const HttpError = require("../utils/HttpError");
 const { listArticles } = require("../services/articleList");
-const { listedWhere } = require("../utils/articleVisibility");
+const { PUBLISHED, listedWhere } = require("../utils/articleAccess");
 const { sendPage } = require("../utils/pagination");
 
 const PROFILE_FIELDS = ["id", "username", "name", "bio", "avatar", "location", "joinDate", "createdAt", "website"];
 const FIRST_PAGE = { page: 1, limit: 20 };
 
-const articlesOf = (userId, viewerId) => ({ authorId: userId, ...(userId === viewerId ? {} : listedWhere()) });
+const articlesOf = (userId, viewerId) => ({ authorId: userId, ...(userId === viewerId ? PUBLISHED : listedWhere()) });
 
 const sendProfile = async (res, userId, viewerId) => {
   const user = await User.findByPk(userId, { attributes: PROFILE_FIELDS });
@@ -15,7 +15,7 @@ const sendProfile = async (res, userId, viewerId) => {
 
   const where = articlesOf(user.id, viewerId);
   const [articles, totalLikes, followers, following, followed] = await Promise.all([
-    listArticles({ where, viewerId, page: FIRST_PAGE }),
+    listArticles({ where, viewerId, query: FIRST_PAGE }),
     Like.count({ include: [{ model: Article, as: "article", required: true, where }] }),
     Follow.count({ where: { followingId: user.id } }),
     Follow.count({ where: { followerId: user.id } }),
@@ -38,11 +38,11 @@ exports.getProfile = (req, res) => sendProfile(res, req.valid.params.id, req.use
 exports.getMyProfile = (req, res) => sendProfile(res, req.user.id, req.user.id);
 
 exports.getUserArticles = async (req, res) => {
-  const page = req.valid.query;
+  const { query } = req.valid;
   const user = await User.findByPk(req.valid.params.id, { attributes: ["id"] });
   if (!user) throw new HttpError(404, "User not found");
   const viewerId = req.user?.id;
-  sendPage(res, await listArticles({ where: articlesOf(user.id, viewerId), viewerId, page }), page);
+  sendPage(res, await listArticles({ where: articlesOf(user.id, viewerId), viewerId, query }), query);
 };
 
 exports.updateProfile = async (req, res) => {
