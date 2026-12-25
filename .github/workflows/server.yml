@@ -22,10 +22,10 @@ jobs:
           MYSQL_DATABASE: articocean
           MYSQL_ROOT_PASSWORD: test
         ports: ["3306:3306"]
-        options: --health-cmd="mysqladmin ping -ptest" --health-interval=5s --health-retries=20
+        options: --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest" --health-interval=5s --health-retries=20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
