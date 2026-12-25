@@ -46,7 +46,7 @@ module.exports = (sequelize) => {
     bio: DataTypes.TEXT,
     avatar: DataTypes.STRING,
     location: DataTypes.STRING,
-    joinDate: DataTypes.DATE,   // stored as a Date, format in frontend
+    joinDate: DataTypes.DATE,
     website: DataTypes.STRING,
   }, {
     hooks: {
@@ -63,6 +63,11 @@ module.exports = (sequelize) => {
 
   User.prototype.validatePassword = async function(password) {
     return await bcrypt.compare(password, this.password);
+  };
+
+  User.prototype.toJSON = function() {
+    const { password, ...safeUser } = this.get({ plain: true });
+    return safeUser;
   };
 
   return User;

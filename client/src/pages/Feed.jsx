@@ -3,7 +3,7 @@ import ArticleCard from "@/components/ArticleCard";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import axios from "axios";
-import { formatDistanceToNow } from "date-fns";
+import mapArticleToCard from "../utils/mapArticleToCard";
 const apiurl = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
 
 
@@ -54,24 +54,6 @@ const Feed = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
-  const mapArticleToCard = (a) => ({
-    id: a.id,
-    title: a.title,
-    excerpt: a.excerpt,
-    author: {
-      id: a.author.id,
-      name: a.author.name,
-      avatar: a.author.avatar,
-    },
-    publishedAt: formatDistanceToNow(new Date(a.createdAt), { addSuffix: true }),
-    readTime: Math.floor(Math.random() * 5) + 3,
-    likes: a.totalLikes,
-    comments: a.totalComments,
-    image: a.thumbnail,
-    isLiked: a.isLiked,
-    isBookmarked: a.isBookmarked,
-  });
-
   useEffect(() => {
     const fetchFollowingArticles = async () => {
       try {
@@ -117,7 +99,14 @@ const Feed = () => {
 
 
 
-  const trendingArticles = [...articles].sort((a, b) => b.likesCount - a.likesCount);
+  // Keeps likes and bookmarks right in every tab, and in the trending order.
+  const handleCardChange = (id, changes) => {
+    const update = (list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a));
+    setArticles(update);
+    setFollowingArticles(update);
+  };
+
+  const trendingArticles = [...articles].sort((a, b) => b.likes - a.likes);
 
 
   return (
@@ -137,20 +126,20 @@ const Feed = () => {
 
           <TabsContent value="latest" className="space-y-6 mt-6">
             {articles.map((article) => (
-              <ArticleCard key={article.id} {...article} />
+              <ArticleCard key={article.id} {...article} onChange={handleCardChange} />
             ))}
           </TabsContent>
 
           <TabsContent value="trending" className="space-y-6 mt-6">
             {trendingArticles.map((article) => (
-                <ArticleCard key={article.id} {...article} />
+                <ArticleCard key={article.id} {...article} onChange={handleCardChange} />
               ))}
           </TabsContent>
 
           <TabsContent value="following" className="space-y-6 mt-6">
             {followingArticles.length > 0 ? (
               followingArticles.map((article) => (
-                <ArticleCard key={article.id} {...article} />
+                <ArticleCard key={article.id} {...article} onChange={handleCardChange} />
               ))
             ) : (
               <div className="text-center py-12">

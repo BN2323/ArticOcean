@@ -1,62 +1,32 @@
-const { Comment, Article, User } = require('../models');
+const { Comment, User } = require("../models");
+const HttpError = require("../utils/HttpError");
+const { findVisibleArticle } = require("../utils/articleAccess");
+const { toQuery, sendPage } = require("../utils/pagination");
+
+const COMMENTER = { model: User, as: "commenter", attributes: ["id", "username", "name", "avatar"] };
 
 exports.addComment = async (req, res) => {
-  try {
-    const articleId = req.params.articleId;
-    const userId = req.user.id;
-    const { content } = req.body;
-
-    const article = await Article.findByPk(articleId);
-    if (!article) return res.status(404).json({ message: "Article not found" });
-
-    const comment = await Comment.create({
-      articleId,
-      userId,
-      content,
-    });
-
-    const fullComment = await Comment.findByPk(comment.id, {
-      include: [{ model: User, as: 'commenter', attributes: ['id', 'username', 'avatar'] }],
-    });
-
-    res.status(201).json(fullComment);
-  } catch (err) {
-    res.status(500).json({ message: "Error adding comment", error: err });
-  }
+  const article = await findVisibleArticle(req.valid.params.articleId, req.user.id);
+  const { id } = await Comment.create({ content: req.valid.body.content, articleId: article.id, userId: req.user.id });
+  res.status(201).json(await Comment.findByPk(id, { include: [COMMENTER] }));
 };
 
 exports.getComments = async (req, res) => {
-  try {
-    const articleId = req.params.id;
-    const comments = await Comment.findAll({
-      where: { articleId },
-      include: [{ model: User, as: 'commenter', attributes: ['id', 'username', 'avatar'] }],
-      order: [['createdAt', 'ASC']],
-    });
-    res.json(comments);
-  } catch (err) {
-    res.status(500).json({ message: "Error fetching comments", error: err });
-  }
+  const page = req.valid.query;
+  const article = await findVisibleArticle(req.valid.params.articleId, req.user?.id);
+  const comments = await Comment.findAndCountAll({
+    where: { articleId: article.id },
+    include: [COMMENTER],
+    order: [["createdAt", "ASC"], ["id", "ASC"]],
+    ...toQuery(page),
+  });
+  sendPage(res, comments, page);
 };
 
 exports.deleteComment = async (req, res) => {
-  try {
-    const commentId = req.params.articleId;
-    const userId = req.user.id;
-
-    const comment = await Comment.findByPk(commentId);
-    if (!comment) {
-      return res.status(404).json({ message: "Comment not found" });
-    }
-
-    // Optional: Only author can delete their comment
-    if (comment.userId !== userId) {
-      return res.status(403).json({ message: "You can only delete your own comment" });
-    }
-
-    await comment.destroy();
-    res.json({ message: "Comment deleted successfully" });
-  } catch (err) {
-    res.status(500).json({ message: "Error deleting comment", error: err });
-  }
+  const comment = await Comment.findByPk(req.valid.params.commentId);
+  if (!comment) throw new HttpError(404, "Comment not found");
+  if (comment.userId !== req.user.id) throw new HttpError(403, "You can only delete your own comment");
+  await comment.destroy();
+  res.json({ message: "Comment deleted successfully" });
 };

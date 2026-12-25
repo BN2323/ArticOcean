@@ -1,11 +1,14 @@
 const express = require("express");
-const router = express.Router();
 const feedController = require("../controllers/feedController");
-const authMiddleware = require("../middlewares/authMiddleware");
+const auth = require("../middlewares/authMiddleware");
+const validate = require("../middlewares/validate");
+const { page, scroll, feed } = require("../validation/schemas");
 
-router.get("/", authMiddleware, feedController.getFeed);
-router.get("/liked", authMiddleware, feedController.getLikedArticles);
-router.get("/bookmarked", authMiddleware, feedController.getBookmarkedArticles);
-router.get("/following", authMiddleware, feedController.getFollowingArticles);
+const router = express.Router();
+
+router.get("/", auth.optional, validate({ query: feed }), feedController.getFeed);
+router.get("/liked", auth, validate({ query: page }), feedController.getLikedArticles);
+router.get("/bookmarked", auth, validate({ query: page }), feedController.getBookmarkedArticles);
+router.get("/following", auth, validate({ query: scroll }), feedController.getFollowingArticles);
 
 module.exports = router;

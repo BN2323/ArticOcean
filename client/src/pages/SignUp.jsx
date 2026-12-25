@@ -30,28 +30,15 @@ const SignUp = () => {
 
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState(null);
-  const [avatarUrl, setAvatarUrl] = useState(""); // Cloudinary URL here
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const fileInputRef = useRef(null);
 
-  const onFileChange = async (e) => {
+  const onFileChange = (e) => {
     const file = e.target.files[0];
     if (file && file.type.startsWith("image/")) {
       setAvatarFile(file);
       setAvatarPreview(URL.createObjectURL(file)); // show local preview immediately
-      try {
-        setUploadingAvatar(true);
-        const uploadedUrl = await uploadToCloudinary(file, "avatars"); // upload file to Cloudinary
-        setAvatarUrl(uploadedUrl); // save Cloudinary URL
-      } catch (error) {
-        alert("Failed to upload avatar image. Please try again.");
-        setAvatarFile(null);
-        setAvatarPreview(null);
-        setAvatarUrl("");
-      } finally {
-        setUploadingAvatar(false);
-      }
     } else {
       alert("Please select a valid image file.");
     }
@@ -60,8 +47,18 @@ const SignUp = () => {
   const clearAvatar = () => {
     setAvatarFile(null);
     setAvatarPreview(null);
-    setAvatarUrl("");
     if (fileInputRef.current) fileInputRef.current.value = null;
+  };
+
+  // Uploading needs a login, so this runs after the account exists.
+  const saveAvatar = async (token) => {
+    const avatar = await uploadToCloudinary(avatarFile, "avatars");
+    const { data } = await axios.put(
+      `${API_BASE}/user`,
+      { avatar },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return data.user.avatar;
   };
 
   const handleSubmit = async (e) => {
@@ -72,18 +69,12 @@ const SignUp = () => {
       return;
     }
 
-    if (uploadingAvatar) {
-      alert("Please wait for avatar upload to complete.");
-      return;
-    }
-
     try {
       const dataToSend = {
         name: formData.name,
         email: formData.email,
         password: formData.password,
         username: formData.username,
-        avatar: avatarUrl, // send Cloudinary avatar URL here
       };
 
       const response = await axios.post(`${API_BASE}/auth/register`, dataToSend);
@@ -93,10 +84,24 @@ const SignUp = () => {
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
 
-      alert("Register successful!");
+      let message = "Register successful!";
+      if (avatarFile) {
+        try {
+          setUploadingAvatar(true);
+          const avatar = await saveAvatar(token);
+          localStorage.setItem("user", JSON.stringify({ ...user, avatar }));
+        } catch (error) {
+          message = "Your account was created, but the avatar could not be saved. You can add it in Settings.";
+        } finally {
+          setUploadingAvatar(false);
+        }
+      }
+
+      alert(message);
       navigate("/");
     } catch (err) {
-      console.error("Register failed:", err);
+      // The full error holds the password, so log only its message.
+      console.error("Register failed:", err.message);
       alert(err.response?.data?.message || "Register failed. Please try again.");
     }
   };

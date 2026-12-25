@@ -1,143 +1,51 @@
 const { User, Article, Like, Follow } = require("../models");
-const { Op } = require("sequelize");
-const moment = require("moment");
+const HttpError = require("../utils/HttpError");
+const { listArticles } = require("../services/articleList");
+const { PUBLISHED, listedWhere } = require("../utils/articleAccess");
+const { sendPage } = require("../utils/pagination");
 
-exports.getProfile = async (req, res) => {
-  try {
-    const userId = req.params.id || req.user.id; // use ID from params or current user
-    console.log("Fetching profile for user ID:", userId);
+const PROFILE_FIELDS = ["id", "username", "name", "bio", "avatar", "location", "joinDate", "createdAt", "website"];
+const FIRST_PAGE = { page: 1, limit: 20 };
 
-    const user = await User.findByPk(userId, {
-      attributes: ["id", "username", "name", "bio", "avatar", "location", "joinDate", "website"],
-      include: [
-      {
-        model: Article,
-        as: "articles",
-        include: [
-          {
-            model: User,
-            as: "likers",
-            attributes: ["id"]
-          },
-          {
-            model: User,
-            as: "author",
-            attributes: ["id", "username", "name", "avatar"],
-          },
-        ]
-      },
-      {
-        model: User,
-        as: "followers",
-        attributes: ["id"]
-      },
-      {
-        model: User,
-        as: "following",
-        attributes: ["id"]
-      }
-    ]
-    });
+const articlesOf = (userId, viewerId) => ({ authorId: userId, ...(userId === viewerId ? PUBLISHED : listedWhere()) });
 
-    if (!user) return res.status(404).json({ message: "User not found" });
+const sendProfile = async (res, userId, viewerId) => {
+  const user = await User.findByPk(userId, { attributes: PROFILE_FIELDS });
+  if (!user) throw new HttpError(404, "User not found");
 
-    const userJSON = user.toJSON();
+  const where = articlesOf(user.id, viewerId);
+  const [articles, totalLikes, followers, following, followed] = await Promise.all([
+    listArticles({ where, viewerId, query: FIRST_PAGE }),
+    Like.count({ include: [{ model: Article, as: "article", required: true, where }] }),
+    Follow.count({ where: { followingId: user.id } }),
+    Follow.count({ where: { followerId: user.id } }),
+    viewerId ? Follow.count({ where: { followingId: user.id, followerId: viewerId } }) : 0,
+  ]);
 
-    userJSON.totalArticles = user.articles.length;
-    userJSON.totalLikes = user.articles.reduce((sum, article) => sum + article.likers.length, 0); 
-    userJSON.followers = user.followers.length;
-    userJSON.following = user.following.length;
-    userJSON.joinDate = moment(userJSON.joinDate).format("MMMM YYYY");
-    userJSON.isFollowed = user.followers.some(follower => follower.id === req.user.id);
-    userJSON.articles.forEach(article => {
-      delete article.likers;
-      delete article.bookmarkers;
-    });
-    console.log("Profile fetched:", userJSON);
-    res.json(userJSON);
-
-  } catch (error) {
-    res.status(500).json({ message: "Error fetching profile", error });
-  }
+  res.json({
+    ...user.toJSON(),
+    joinDate: new Date(user.joinDate ?? user.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+    articles: articles.rows,
+    totalArticles: articles.count,
+    totalLikes,
+    followers,
+    following,
+    isFollowed: followed > 0,
+  });
 };
 
-exports.getMyProfile = async (req, res) => {
-  try {
-    const userId = req.user.id; // use ID from params or current user
-    console.log("Fetching profile for user ID:", userId);
+exports.getProfile = (req, res) => sendProfile(res, req.valid.params.id, req.user?.id);
+exports.getMyProfile = (req, res) => sendProfile(res, req.user.id, req.user.id);
 
-    const user = await User.findByPk(userId, {
-      attributes: ["id", "username", "name", "bio", "avatar", "location", "joinDate", "website"],
-      include: [
-      {
-        model: Article,
-        as: "articles",
-        include: [
-          {
-            model: User,
-            as: "likers",
-            attributes: ["id"]
-          },
-          {
-            model: User,
-            as: "author",
-            attributes: ["id", "username", "name", "avatar"],
-          },
-        ]
-      },
-      {
-        model: User,
-        as: "followers",
-        attributes: ["id"]
-      },
-      {
-        model: User,
-        as: "following",
-        attributes: ["id"]
-      }
-    ]
-    });
-
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    const userJSON = user.toJSON();
-
-    userJSON.totalArticles = user.articles.length;
-    userJSON.totalLikes = user.articles.reduce((sum, article) => sum + article.likers.length, 0); 
-    userJSON.followers = user.followers.length;
-    userJSON.following = user.following.length;
-    userJSON.joinDate = moment(userJSON.joinDate).format("MMMM YYYY");
-
-    userJSON.articles.forEach(article => {
-      delete article.likers;
-      delete article.bookmarkers; // remove only if present
-    });
-    console.log("Profile fetched:", userJSON);
-    res.json(userJSON);
-
-  } catch (error) {
-    res.status(500).json({ message: "Error fetching profile", error });
-  }
+exports.getUserArticles = async (req, res) => {
+  const { query } = req.valid;
+  const user = await User.findByPk(req.valid.params.id, { attributes: ["id"] });
+  if (!user) throw new HttpError(404, "User not found");
+  const viewerId = req.user?.id;
+  sendPage(res, await listArticles({ where: articlesOf(user.id, viewerId), viewerId, query }), query);
 };
 
-
-// Update profile
 exports.updateProfile = async (req, res) => {
-  const { username, name, bio, avatar, location, website } = req.body;
-  try {
-    const user = await User.findByPk(req.user.id);
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    user.username = username ?? user.username;
-    user.name = name ?? user.name;
-    user.bio = bio ?? user.bio;
-    user.avatar = avatar ?? user.avatar;
-    user.location = location ?? user.location;
-    user.website = website ?? user.website;
-
-    await user.save();
-    res.json({ user });
-  } catch (err) {
-    res.status(500).json({ message: "Update failed", error: err.message });
-  }
+  await req.user.update(req.valid.body);
+  res.json({ user: req.user });
 };

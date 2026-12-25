@@ -1,0 +1,44 @@
+name: Server
+
+on:
+  push:
+    paths: ["server/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", ".github/workflows/server.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: articocean
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready -h 127.0.0.1 -U postgres" --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Migrations run on PostgreSQL, forward and back
+        env:
+          DB_HOST: 127.0.0.1
+          DB_NAME: articocean
+          DB_USER: postgres
+          DB_PASS: test
+        run: |
+          npm run migrate
+          npm run migrate:undo
+          npm run migrate

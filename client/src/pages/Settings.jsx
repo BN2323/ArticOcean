@@ -89,7 +89,8 @@ const Settings = () => {
       setMessage("Profile updated successfully.");
       setAvatarFile(null);
     } catch (err) {
-      console.error(err);
+      // The full error holds the upload signature, so log only its message.
+      console.error("Failed to update profile:", err.message);
       setMessage("Failed to update profile.");
     } finally {
       setLoading(false);

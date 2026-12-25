@@ -44,6 +44,7 @@ const Write = () => {
       navigate(`/article/${res.data.id}`); // Redirect to the new article
     } catch (err) {
       console.error("Failed to publish article", err);
+      alert(err.response?.data?.message || "Failed to publish article. Please try again.");
     }
   };
 
@@ -72,7 +73,8 @@ const handleThumbnailUpload = async (e) => {
     const url = await uploadToCloudinary(file, 'thumbnails');
     setThumbnail(url); // Store Cloudinary URL
   } catch (error) {
-    console.error('Thumbnail upload failed:', error);
+    // The full error holds the upload signature, so log only its message.
+    console.error('Thumbnail upload failed:', error.message);
     alert('Failed to upload thumbnail');
   }
 };

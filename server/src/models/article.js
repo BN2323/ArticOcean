@@ -3,8 +3,8 @@ const { DataTypes } = require("sequelize");
 module.exports = (sequelize) => {
   return sequelize.define("Article", {
     id: {
-      type: DataTypes.INTEGER,   // use INTEGER instead of UUID
-      autoIncrement: true,       // enable auto increment
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
       primaryKey: true,
     },
     excerpt: {
@@ -20,5 +20,11 @@ module.exports = (sequelize) => {
       allowNull: false,
     },
     thumbnail: DataTypes.STRING,
+    visibility: {
+      type: DataTypes.ENUM("public", "unlisted", "private"),
+      allowNull: false,
+      defaultValue: "public",
+    },
+    publishedAt: DataTypes.DATE,
   });
 };

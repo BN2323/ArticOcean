@@ -8,7 +8,6 @@ export async function getCloudinarySignature(folder) {
     headers: {
      Authorization: `Bearer ${localStorage.getItem("token")}`,
   }});
-  console.log("Cloudinary signature data:", data);
   return data;
 }
 

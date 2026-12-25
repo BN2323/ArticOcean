@@ -24,7 +24,8 @@ const ArticleCard = ({
   comments: initialComments, 
   image,
   isLiked: initialIsLiked = false,
-  isBookmarked: initialIsBookmarked = false 
+  isBookmarked: initialIsBookmarked = false,
+  onChange
 }) => {
   const [likes, setLikes] = useState(initialLikes);
   const [isLiked, setIsLiked] = useState(initialIsLiked);
@@ -38,11 +39,13 @@ const ArticleCard = ({
       await unlikeArticle(id); // backend call
       setLikes(likes - 1);
       setIsLiked(false);
+      onChange?.(id, { likes: likes - 1, isLiked: false });
       toast({ description: "Removed from likes" });
     } else {
       await likeArticle(id); // backend call
       setLikes(likes + 1);
       setIsLiked(true);
+      onChange?.(id, { likes: likes + 1, isLiked: true });
       toast({ description: "Added to likes ❤️" });
     }
   } catch (err) {
@@ -58,10 +61,12 @@ const handleBookmark = async () => {
     if (isBookmarked) {
       await unbookmarkArticle(id); // backend call
       setIsBookmarked(false);
+      onChange?.(id, { isBookmarked: false });
       toast({ description: "Removed from bookmarks" });
     } else {
       await bookmarkArticle(id); // backend call
       setIsBookmarked(true);
+      onChange?.(id, { isBookmarked: true });
       toast({ description: "Added to bookmarks 📚" });
     }
   } catch (err) {

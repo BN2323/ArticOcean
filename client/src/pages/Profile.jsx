@@ -64,7 +64,7 @@ const Profile = () => {
   const handleFollow = async () => {
     if (!currentUser?.id) {
       alert("Please login to follow users.");
-      navigate("/login");
+      navigate("/signin");
       return;
     }
     setButtonLoading(true);
@@ -73,7 +73,7 @@ const Profile = () => {
       setIsFollowing(true);
       setUser((prev) => ({
         ...prev,
-        followers: [...(prev.followers || []), currentUser.id],
+        followers: (prev.followers || 0) + 1,
       }));
     } catch (err) {
       alert(err.response?.data?.message || "Failed to follow user");
@@ -89,7 +89,7 @@ const Profile = () => {
       setIsFollowing(false);
       setUser((prev) => ({
         ...prev,
-        followers: (prev.followers || []).filter((fid) => fid !== currentUser.id),
+        followers: Math.max(0, (prev.followers || 0) - 1),
       }));
     } catch (err) {
       alert(err.response?.data?.message || "Failed to unfollow user");
@@ -180,7 +180,7 @@ const Profile = () => {
                 <div className="flex items-center space-x-1">
                   <Users size={16} className="text-muted-foreground" />
                   <span className="font-medium text-foreground">
-                    {user.followers?.length?.toLocaleString() || 0}
+                    {user.followers?.toLocaleString() || 0}
                   </span>
                   <span className="text-muted-foreground">followers</span>
                 </div>
@@ -212,7 +212,7 @@ const Profile = () => {
           <Card className="p-6 text-center border-border">
             <div className="flex items-center justify-center space-x-2 mb-2">
               <Users className="text-primary" size={20} />
-              <span className="text-2xl font-bold text-foreground">{user.followers?.length?.toLocaleString() || 0}</span>
+              <span className="text-2xl font-bold text-foreground">{user.followers?.toLocaleString() || 0}</span>
             </div>
             <p className="text-muted-foreground">Followers</p>
           </Card>

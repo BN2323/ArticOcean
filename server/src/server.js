@@ -1,40 +1,22 @@
-const express = require("express");
-const cors = require("cors");
-const { sequelize } = require("./models");
+const app = require("./app");
 const config = require("./config/config");
+const { sequelize } = require("./models");
 
-const authRoutes = require("./routes/auth");
-const articleRoutes = require("./routes/articles");
-const userRoutes = require("./routes/users");
-const feedRoutes = require("./routes/feeds");
-const likeRoutes = require("./routes/like");
-const bookmarkRoutes = require("./routes/bookmark");
-const followRoutes = require("./routes/follow");
-const commentRoutes = require("./routes/comment");
-const uploadRoute = require("./routes/cloudinarySignature");
+const start = async () => {
+  try {
+    await sequelize.authenticate();
+  } catch (error) {
+    console.error("Could not connect to the database. Check the DB_ settings in server/.env:", error.original?.code ?? error.name);
+    process.exit(1);
+  }
 
-const app = express();
+  const columns = await sequelize.getQueryInterface().describeTable("Articles").catch(() => ({}));
+  if (!columns.publishedAt) {
+    console.error("The database is not up to date. Run this first: npm run migrate");
+    process.exit(1);
+  }
 
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ limit: '10mb', extended: true }));
+  app.listen(config.PORT, () => console.log(`Server running on http://localhost:${config.PORT}`));
+};
 
-// Routes
-app.use("/api/feed", feedRoutes);
-app.use("/api/auth", authRoutes);
-app.use("/api/article", articleRoutes);
-app.use("/api/user", userRoutes);
-app.use("/api", likeRoutes);
-app.use("/api", bookmarkRoutes);
-app.use("/api/follow", followRoutes);
-app.use("/api/", commentRoutes);
-app.use('/api/cloudinary', uploadRoute);
-
-app.get("/", (req, res) => res.send("API Running"));
-
-// Connect DB & start server
-sequelize.sync().then(() => {
-  app.listen(config.PORT, () => {
-    console.log(`Server running on http://localhost:${config.PORT}`);
-  });
-}).catch(console.error);
+start();

@@ -1,157 +1,121 @@
-const { Article, User, Like, Bookmark , Comment} = require("../models");
-const generateExcerpt = require("../utils/generateExcerpt");
-const cloudinary = require('../utils/cloudinary');
+const { sequelize, Article, User, Like, Bookmark, Comment } = require("../models");
+const cloudinary = require("../utils/cloudinary");
+const { saveTags, tagsPerArticle } = require("../services/articleTags");
+const HttpError = require("../utils/HttpError");
+const { cleanHtml, isBlank, makeExcerpt, getReadTime } = require("../utils/articleText");
+const { findVisibleArticle, findOwnArticle } = require("../utils/articleAccess");
+const { toQuery, sendPage } = require("../utils/pagination");
 
-// exports.createArticle = async (req, res) => {
-//   try {
-//     const { title, content, thumbnail } = req.body;
-//     const excerpt = generateExcerpt(content); // Generate excerpt from content
-//     const article = await Article.create({ title, excerpt, content, thumbnail, authorId: req.user.id });
-//     console.log("Article created:", article.toJSON());
-//     res.status(201).json(article);
-//   } catch (error) {
-//     res.status(500).json({ message: "Error creating article", error });
-//   }
-// };
+const saveThumbnail = async (thumbnail) => {
+  if (!thumbnail?.startsWith("data:image/")) return thumbnail;
+  const { secure_url } = await cloudinary.uploader.upload(thumbnail, { folder: "thumbnails" });
+  return secure_url;
+};
+
+const toFields = async ({ title, content, thumbnail, visibility }) => {
+  const fields = {};
+  if (title !== undefined) fields.title = title;
+  if (visibility !== undefined) fields.visibility = visibility;
+  if (content !== undefined) {
+    fields.content = cleanHtml(content);
+    fields.excerpt = makeExcerpt(fields.content);
+  }
+  if (thumbnail !== undefined) fields.thumbnail = await saveThumbnail(thumbnail);
+  return fields;
+};
+
+const checkReady = ({ title, content }) => {
+  if (!title) throw new HttpError(400, "Title is required");
+  if (isBlank(content)) throw new HttpError(400, "Content is required");
+};
+
+// The article and its tags are saved together or not at all.
+const save = (article, tags) =>
+  sequelize.transaction(async (transaction) => {
+    await article.save({ transaction });
+    await saveTags(article, tags, transaction);
+  });
+
+const sendArticle = async (res, article, status = 200) => {
+  const tags = await tagsPerArticle([article.id]);
+  res.status(status).json({ ...article.toJSON(), tags: tags.get(article.id) || [] });
+};
 
 exports.createArticle = async (req, res) => {
-  try {
-    const { title, content, thumbnail } = req.body;
+  const article = Article.build({ ...(await toFields(req.valid.body)), authorId: req.user.id, publishedAt: new Date() });
+  checkReady(article);
+  await save(article, req.valid.body.tags);
+  await sendArticle(res, article, 201);
+};
 
-    let uploadedThumbnailUrl = '';
+exports.createDraft = async (req, res) => {
+  const article = Article.build({ ...(await toFields({ title: "", content: "", ...req.valid.body })), authorId: req.user.id });
+  await save(article, req.valid.body.tags);
+  await sendArticle(res, article, 201);
+};
 
-    if (thumbnail && thumbnail.startsWith('data:image')) {
-      // Upload base64 string to Cloudinary
-      const uploadRes = await cloudinary.uploader.upload(thumbnail, {
-        folder: 'thumbnails',
-      });
-      uploadedThumbnailUrl = uploadRes.secure_url;
-    } else {
-      uploadedThumbnailUrl = thumbnail; // assume it's already a valid URL
-    }
+exports.getDrafts = async (req, res) => {
+  const { query } = req.valid;
+  const { rows, count } = await Article.findAndCountAll({
+    where: { authorId: req.user.id, publishedAt: null },
+    attributes: ["id", "title", "excerpt", "thumbnail", "visibility", "createdAt", "updatedAt"],
+    order: [["updatedAt", "DESC"], ["id", "DESC"]],
+    ...toQuery(query),
+  });
+  sendPage(res, { rows, count }, query);
+};
 
-    const excerpt = generateExcerpt(content);
-    const article = await Article.create({
-      title,
-      excerpt,
-      content,
-      thumbnail: uploadedThumbnailUrl,
-      authorId: req.user.id,
-    });
-
-    res.status(201).json(article);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Error creating article", error });
-  }
+exports.publishArticle = async (req, res) => {
+  const article = await findOwnArticle(req.valid.params.id, req.user.id);
+  if (article.publishedAt) throw new HttpError(400, "Already published");
+  checkReady(article);
+  await article.update({ publishedAt: new Date() });
+  await sendArticle(res, article);
 };
 
 exports.getArticle = async (req, res) => {
-  console.log('body' , req.body);
-  try {
-    console.log("Fetching article with ID:", req.params.id);
-    console.log("Current user ID:", req.user?.id);
-    const article = await Article.findByPk(req.params.id, {
-      include: [
-        {
-          model: Comment,
-          as: "comments", // must match the association alias
-          include: [
-            {
-              model: User,
-              as: "commenter", // must match the alias
-              attributes: ["id", "username", "name", "avatar"],
-            },
-          ],
-          order: [["createdAt", "ASC"]],
-        },
-        {
-          model: User,
-          as: "author",
-          attributes: ["id", "username", "name", "avatar"],
-        },
-        {
-          model: User,
-          as: "likers", // users who liked
-          required: false,
-          // attributes: [],
-          through: {
-            attributes: ["id"],
-          },
-        },
-        {
-          model: User,
-          as: "bookmarkers", // users who bookmarked
-          required: false,
-          // attributes: [],
-          through: {
-            attributes: ["id"],
-          },
-        },
-      ],
-    });
+  const viewerId = req.user?.id;
+  const article = await findVisibleArticle(req.valid.params.id, viewerId, {
+    include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar", "bio"] }],
+  });
 
-    console.log("Article fetched:", article ? article.toJSON() : "Not found");
+  const articleId = article.id;
+  const mine = viewerId && { where: { articleId, userId: viewerId } };
+  const [comments, tags, likeCount, bookmarkCount, liked, bookmarked] = await Promise.all([
+    Comment.findAll({
+      where: { articleId },
+      include: [{ model: User, as: "commenter", attributes: ["id", "username", "name", "avatar"] }],
+      order: [["createdAt", "ASC"], ["id", "ASC"]],
+    }),
+    tagsPerArticle([articleId]),
+    Like.count({ where: { articleId } }),
+    Bookmark.count({ where: { articleId } }),
+    mine && Like.count(mine),
+    mine && Bookmark.count(mine),
+  ]);
 
-    if (!article) return res.status(404).json({ message: "Article not found" });
-
-    const articleJSON = article.toJSON();
-
-    // Count total likes and bookmarks
-    articleJSON.likeCount = articleJSON.likers ? articleJSON.likers.length : 0;
-    articleJSON.bookmarkCount = articleJSON.bookmarkers ? articleJSON.bookmarkers.length : 0;
-
-    // Check if current user liked or bookmarked
-    articleJSON.isLiked = articleJSON.likers && articleJSON.likers.some(user => user.id === req.user.id);
-    articleJSON.isBookmarked = articleJSON.bookmarkers && articleJSON.bookmarkers.some(user => user.id === req.user.id);
-
-    // Remove user arrays to keep response clean
-    delete articleJSON.likers;
-    delete articleJSON.bookmarkers;
-
-    res.json(articleJSON);
-  } catch (error) {
-    res.status(500).json({ message: "Error fetching article", error });
-  }
+  res.json({
+    ...article.toJSON(),
+    tags: tags.get(articleId) || [],
+    comments,
+    likeCount,
+    bookmarkCount,
+    isLiked: Boolean(liked),
+    isBookmarked: Boolean(bookmarked),
+    readTime: getReadTime(article.content),
+  });
 };
 
 exports.updateArticle = async (req, res) => {
-  try {
-    const article = await Article.findByPk(req.params.id);
-    if (!article) return res.status(404).json({ message: "Article not found" });
-    if (article.authorId !== req.user.id) return res.status(403).json({ message: "Forbidden" });
-
-    const { title, content, thumbnail } = req.body;
-    await article.update({ title, content, thumbnail });
-    res.json(article);
-  } catch (error) {
-    res.status(500).json({ message: "Error updating article", error });
-  }
+  const article = await findOwnArticle(req.valid.params.id, req.user.id);
+  article.set(await toFields(req.valid.body));
+  if (article.publishedAt) checkReady(article);
+  await save(article, req.valid.body.tags);
+  await sendArticle(res, article);
 };
 
 exports.deleteArticle = async (req, res) => {
-  try {
-    const article = await Article.findByPk(req.params.id);
-    if (!article) return res.status(404).json({ message: "Article not found" });
-    if (article.authorId !== req.user.id) return res.status(403).json({ message: "Forbidden" });
-
-    await article.destroy();
-    res.json({ message: "Article deleted" });
-  } catch (error) {
-    res.status(500).json({ message: "Error deleting article", error });
-  }
+  const article = await findOwnArticle(req.valid.params.id, req.user.id);
+  await article.destroy();
+  res.json({ message: "Article deleted" });
 };
-
-exports.getArticlesByUser = async (req, res) => {
-  try {
-    const articles = await Article.findAll({
-      where: { authorId: req.params.userId },
-      include: [{ model: User, as: "author", attributes: ["id", "username", "name", "avatar"] }],
-      order: [["createdAt", "DESC"]],
-    });
-    res.json(articles);
-  } catch (error) {
-    res.status(500).json({ message: "Error fetching articles", error });
-  }
-};
-

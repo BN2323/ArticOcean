@@ -19,8 +19,8 @@ const AppSidebar = () => {
     currentUser = null;
   }
 
-  // Build profile URL dynamically, fallback to "/login" if no user
-  const profileUrl = currentUser?.id ? `/profile/${currentUser.id}` : "/login";
+  // Build profile URL dynamically, fallback to "/signin" if no user
+  const profileUrl = currentUser?.id ? `/profile/${currentUser.id}` : "/signin";
 
   useEffect(() => {
     console.log("Profile URL:", profileUrl);
@@ -72,7 +72,7 @@ const AppSidebar = () => {
             <Button
               variant="ghost"
               size="sm"
-              className={`w-8 h-8 p-0 transition-smooth ${getNavClass(currentUser?.id ? `/profile/` : "/login")}`}
+              className={`w-8 h-8 p-0 transition-smooth ${getNavClass(currentUser?.id ? `/profile/` : "/signin")}`}
               title="Profile"
             >
               <User size={16} />

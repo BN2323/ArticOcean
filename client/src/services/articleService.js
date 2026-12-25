@@ -34,10 +34,10 @@ export const addComment = async (articleId, commentData) => {
 
 // Follow a user by ID
 export const followUser = async (userId) => {
-  return axios.post(`${API_BASE}/user/${userId}/follow`, {}, authHeaders());
+  return axios.post(`${API_BASE}/follow/${userId}/follow`, {}, authHeaders());
 };
 
 // Unfollow a user by ID
 export const unfollowUser = async (userId) => {
-  return axios.delete(`${API_BASE}/user/${userId}/unfollow`, authHeaders());
+  return axios.delete(`${API_BASE}/follow/${userId}/unfollow`, authHeaders());
 };
