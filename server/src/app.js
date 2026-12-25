@@ -1,7 +1,9 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
+const swaggerUi = require("swagger-ui-express");
 const config = require("./config/config");
+const openapi = require("./docs/openapi");
 const { sequelize } = require("./models");
 const { PAGE_HEADERS } = require("./utils/pagination");
 const { notFound, errorHandler } = require("./middlewares/errorHandler");
@@ -17,6 +19,9 @@ app.get("/health", async (req, res) => {
   await sequelize.authenticate();
   res.json({ status: "ok" });
 });
+
+app.get("/api/docs.json", (req, res) => res.json(openapi));
+app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: "ArticOcean API" }));
 
 app.use("/api/feed", require("./routes/feeds"));
 app.use("/api/auth", require("./routes/auth"));
