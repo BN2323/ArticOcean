@@ -1,170 +1,85 @@
-import { useState, useEffect } from "react";
-import ArticleCard from "@/components/ArticleCard";
+import { Link, useSearchParams } from "react-router-dom";
+import ArticleList from "@/components/ArticleList";
+import Column from "@/components/Column";
+import SignInButton from "@/components/SignInButton";
+import StateMessage from "@/components/StateMessage";
+import UserAvatar from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import axios from "axios";
-import mapArticleToCard from "../utils/mapArticleToCard";
-const apiurl = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
+import { useTitle } from "@/hooks/use-title";
+import { useArticles } from "@/lib/articles";
+import { useSession } from "@/lib/session";
 
+const VIEWS = ["latest", "trending", "following"];
+
+const Composer = ({ user }) => (
+  <Link
+    to="/write"
+    aria-label="Write something"
+    className="flex items-center gap-3 border-b px-4 py-4 focus-visible:bg-accent focus-visible:outline-none sm:px-6"
+  >
+    <UserAvatar user={user} className="h-10 w-10" />
+    <span className="min-w-0 flex-1 truncate text-muted-foreground">Write something...</span>
+    <span className="rounded-full border border-input px-4 py-1.5 text-sm font-semibold">Write</span>
+  </Link>
+);
+
+// One row, so the first article shows without scrolling.
+const Welcome = () => (
+  <div className="flex items-center justify-between gap-4 border-b px-4 py-4 sm:px-6">
+    <h2 className="text-base leading-snug tracking-normal">Read, write and talk about it</h2>
+    <SignInButton to="/signup" size="sm">Create account</SignInButton>
+  </div>
+);
 
 const Feed = () => {
-  // const [articles, setArticles] = useState([]);
+  const { isSignedIn, user } = useSession();
+  const [params, setParams] = useSearchParams();
+  const view = VIEWS.includes(params.get("view")) ? params.get("view") : "latest";
+  const isFollowing = view === "following";
+  const list = useArticles(isFollowing ? "/feed/following" : "/feed", isFollowing ? {} : { sort: view }, {
+    enabled: !isFollowing || isSignedIn,
+  });
+  useTitle(null);
 
-  // useEffect(() => {
-  //   const mockData = [
-    // {
-    //   id: 1,
-    //   title: "Mastering React Server Components",
-    //   excerpt: "React Server Components (RSC) let you build modern apps with less client JS...",
-    //   author: {
-    //     id: 1,
-    //     name: "Jane Doe",
-    //     avatar: "https://i.pravatar.cc/100?img=1"
-    //   },
-  //     publishedAt: new Date().toISOString(),
-  //     readTime: 5,
-  //     likes: 12,
-  //     comments: 3,
-  //     image: "https://source.unsplash.com/600x300/?code",
-  //     isLiked: false,
-  //     isBookmarked: false
-  //   },
-  //   {
-  //     id: 2,
-  //     title: "Why Functional Programming Matters",
-  //     excerpt: "Functional programming is a paradigm centered around immutability and pure functions...",
-  //     author: {
-  //       id: 2,
-  //       name: "John Smith",
-  //       avatar: "https://i.pravatar.cc/100?img=2"
-  //     },
-  //     publishedAt: new Date().toISOString(),
-  //     readTime: 6,
-  //     likes: 28,
-  //     comments: 5,
-  //     image: "https://source.unsplash.com/600x300/?technology",
-  //     isLiked: true,
-  //     isBookmarked: true
-  //   }
-  // ];
+  const showView = (next) => setParams(next === "latest" ? {} : { view: next }, { replace: true });
 
-  // setArticles(mockData);
-  const [articles, setArticles] = useState([]);
-  const [followingArticles, setFollowingArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  
-  useEffect(() => {
-    const fetchFollowingArticles = async () => {
-      try {
-        const res = await axios.get(`${apiurl}/feed/following`, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        });
-        // Map data here before setting state:
-        const mappedArticles = res.data.map(mapArticleToCard);
-        setFollowingArticles(mappedArticles);
-        setLoading(false);
-        console.log("Fetched articles:", mappedArticles);
-      } catch (err) {
-        console.error("Failed to fetch articles:", err);
-        setError("Failed to load articles.");
-        setLoading(false);
-      }
-    };
-
-    const fetchArticles = async () => {
-      try {
-        const res = await axios.get(`${apiurl}/feed`, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        });
-        // Map data here before setting state:
-        const mappedArticles = res.data.map(mapArticleToCard);
-        setArticles(mappedArticles);
-        setLoading(false);
-        console.log("Fetched articles:", mappedArticles);
-      } catch (err) {
-        console.error("Failed to fetch articles:", err);
-        setError("Failed to load articles.");
-        setLoading(false);
-      }
-    };
-
-    fetchArticles();
-    fetchFollowingArticles();
-  }, []);
-
-
-
-  // Keeps likes and bookmarks right in every tab, and in the trending order.
-  const handleCardChange = (id, changes) => {
-    const update = (list) => list.map((a) => (a.id === id ? { ...a, ...changes } : a));
-    setArticles(update);
-    setFollowingArticles(update);
-  };
-
-  const trendingArticles = [...articles].sort((a, b) => b.likes - a.likes);
-
+  const empty = isFollowing ? (
+    <StateMessage
+      title="No articles from people you follow"
+      action={<Button variant="outline" onClick={() => showView("trending")}>See most liked articles</Button>}
+    >
+      When you like an article, open its writer's profile and follow them. Their new articles will appear here.
+    </StateMessage>
+  ) : (
+    <StateMessage
+      title="No articles yet"
+      action={isSignedIn ? <Button asChild><Link to="/write">Write the first article</Link></Button> : <SignInButton to="/signup">Create account</SignInButton>}
+    >
+      {isSignedIn ? "Publish one and it will appear here for everyone." : "Create an account to write the first one."}
+    </StateMessage>
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-subtle">
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">Discover Deep Thoughts</h1>
-          <p className="text-muted-foreground">Thoughtful articles from a community of thinkers</p>
-        </div>
-
-        <Tabs defaultValue="latest" className="mb-8">
-          <TabsList className="grid w-full max-w-md grid-cols-3">
-            <TabsTrigger value="latest">Latest</TabsTrigger>
-            <TabsTrigger value="trending">Trending</TabsTrigger>
-            <TabsTrigger value="following">Following</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="latest" className="space-y-6 mt-6">
-            {articles.map((article) => (
-              <ArticleCard key={article.id} {...article} onChange={handleCardChange} />
-            ))}
-          </TabsContent>
-
-          <TabsContent value="trending" className="space-y-6 mt-6">
-            {trendingArticles.map((article) => (
-                <ArticleCard key={article.id} {...article} onChange={handleCardChange} />
-              ))}
-          </TabsContent>
-
-          <TabsContent value="following" className="space-y-6 mt-6">
-            {followingArticles.length > 0 ? (
-              followingArticles.map((article) => (
-                <ArticleCard key={article.id} {...article} onChange={handleCardChange} />
-              ))
-            ) : (
-              <div className="text-center py-12">
-                <p className="text-muted-foreground mb-4">No articles from followed users yet</p>
-                <Button variant="outline" onClick={() => window.location.reload()}>
-                  Refresh Feed
-                </Button>
-              </div>
-            )}
-            {/* <div className="text-center py-12">
-              <p className="text-muted-foreground mb-4">
-                Follow writers to see their latest articles here
-              </p>
-              <Button variant="outline">Discover Writers</Button>
-            </div> */}
-          </TabsContent>
-        </Tabs>
-
-        {/* <div className="text-center mt-12">
-          <Button variant="outline" size="lg">
-            Load More Articles
-          </Button>
-        </div> */}
-      </div>
-    </div>
+    <Column title="Home" home>
+      {isSignedIn ? <Composer user={user} /> : <Welcome />}
+      <Tabs value={view} onValueChange={showView}>
+        <TabsList aria-label="Choose which articles to show">
+          <TabsTrigger value="latest">Latest</TabsTrigger>
+          <TabsTrigger value="trending">Most liked</TabsTrigger>
+          <TabsTrigger value="following">Following</TabsTrigger>
+        </TabsList>
+        <TabsContent value={view} className="mt-0">
+          {isFollowing && !isSignedIn ? (
+            <StateMessage title="Follow writers you like" action={<SignInButton />}>
+              Sign in to follow people and see their new articles here.
+            </StateMessage>
+          ) : (
+            <ArticleList {...list} empty={empty} />
+          )}
+        </TabsContent>
+      </Tabs>
+    </Column>
   );
 };
 

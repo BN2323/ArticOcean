@@ -2,56 +2,86 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
-import TopHeader from "./components/TopHeader";
-import AppSidebar from "./components/AppSidebar";
+import { ThemeProvider } from "next-themes";
+import { lazy, Suspense, useEffect } from "react";
+import { BrowserRouter, Routes, Route, Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { SideNav, TabBar } from "./components/AppNav";
+import RequireSignIn from "./components/RequireSignIn";
+import Explore from "./pages/Explore";
 import Feed from "./pages/Feed";
 import ArticleView from "./pages/ArticleView";
 import Profile from "./pages/Profile";
-import Write from "./pages/Write";
+import Drafts from "./pages/Drafts";
 import Settings from "./pages/Settings";
 import Bookmarks from "./pages/Bookmarks";
 import SignIn from "./pages/SignIn";
 import SignUp from "./pages/SignUp";
 import NotFound from "./pages/NotFound";
-import UserProfile from "./pages/UserProfile";
 
 // Shared layout wrapper for main app
-const MainLayout = () => (
-  <div className="min-h-screen bg-background">
-    <TopHeader />
-    <AppSidebar />
-    <Outlet />
-  </div>
-);
+const MainLayout = () => {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    // Back and Forward keep the place the reader was at.
+    if (navigationType !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+
+  return (
+    // Bottom padding leaves room for the phone tab bar.
+    <div className="min-h-screen pb-24 md:pb-10">
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-full bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+      >
+        Skip to content
+      </a>
+      <SideNav />
+      {/* The same space on both sides keeps the column in the middle of the screen. */}
+      <div id="content" tabIndex={-1} className="outline-none sm:px-4 md:px-20">
+        <Outlet />
+      </div>
+      <TabBar />
+    </div>
+  );
+};
+
+// The editor is large, so only people who write download it.
+const Write = lazy(() => import("./pages/Write"));
 
 const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          {/* Auth routes */}
-          <Route path="/signin" element={<SignIn />} />
-          <Route path="/signup" element={<SignUp />} />
-
-          {/* Main app routes inside layout */}
-          <Route path="/" element={<MainLayout />}>
-            <Route index element={<Feed />} />
-            <Route path="write" element={<Write />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="bookmarks" element={<Bookmarks />} />
-            <Route path="article/:id" element={<ArticleView />} />
-            <Route path="profile/:id" element={<Profile />} />
-            <Route path="profile/" element={<UserProfile />} />
-            <Route path="*" element={<NotFound />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
+    <ThemeProvider attribute="class" defaultTheme="light">
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            {/* Auth routes */}
+            <Route path="/signin" element={<SignIn />} />
+            <Route path="/signup" element={<SignUp />} />
+  
+            {/* Main app routes inside layout */}
+            <Route path="/" element={<MainLayout />}>
+              <Route index element={<Feed />} />
+              <Route path="explore" element={<Explore />} />
+              <Route path="article/:id" element={<ArticleView />} />
+              <Route path="profile/:id" element={<Profile />} />
+              <Route element={<RequireSignIn />}>
+                <Route path="write/:id?" element={<Suspense fallback={<p role="status" className="py-20 text-center text-muted-foreground">Opening the editor...</p>}><Write /></Suspense>} />
+                <Route path="drafts" element={<Drafts />} />
+                <Route path="settings" element={<Settings />} />
+                <Route path="bookmarks" element={<Bookmarks />} />
+                <Route path="profile" element={<Profile />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </ThemeProvider>
   </QueryClientProvider>
 );
 

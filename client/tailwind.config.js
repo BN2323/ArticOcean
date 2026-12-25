@@ -1,4 +1,6 @@
-const plugin = require("tailwindcss-animate");
+import animate from "tailwindcss-animate";
+
+const plugin = animate;
 
 module.exports = {
   darkMode: ["class"],
@@ -18,6 +20,10 @@ module.exports = {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ["Albert Sans Variable", "system-ui", "sans-serif"],
+        serif: ["Literata Variable", "Georgia", "serif"],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -27,7 +33,6 @@ module.exports = {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
-          glow: "hsl(var(--primary-glow))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -53,16 +58,10 @@ module.exports = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        sidebar: {
-          DEFAULT: "hsl(var(--sidebar-background))",
-          foreground: "hsl(var(--sidebar-foreground))",
-          primary: "hsl(var(--sidebar-primary))",
-          "primary-foreground": "hsl(var(--sidebar-primary-foreground))",
-          accent: "hsl(var(--sidebar-accent))",
-          "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
-          border: "hsl(var(--sidebar-border))",
-          ring: "hsl(var(--sidebar-ring))",
-        },
+        like: "hsl(var(--like))",
+        shoal: "hsl(var(--shoal))",
+        link: "hsl(var(--link))",
+        canvas: "hsl(var(--canvas))",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -78,6 +77,10 @@ module.exports = {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
+        pop: {
+          "40%": { transform: "scale(1.35)" },
+          "100%": { transform: "scale(1)" },
+        },
         "fade-in": {
           "0%": {
             opacity: "0",
@@ -92,6 +95,7 @@ module.exports = {
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        pop: "pop 0.3s ease-out",
         "fade-in": "fade-in 0.3s ease-out",
       },
     },

@@ -1,320 +1,123 @@
-import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import DOMPurify from "dompurify";
+import ArticleActions from "@/components/ArticleActions";
+import ArticleMenu from "@/components/ArticleMenu";
+import Column from "@/components/Column";
+import Comments from "@/components/Comments";
+import MoreFromWriter from "@/components/MoreFromWriter";
+import StateMessage from "@/components/StateMessage";
+import TagLink from "@/components/TagLink";
+import TimeAgo from "@/components/TimeAgo";
+import UserAvatar from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card } from "@/components/ui/card";
-import { Heart, MessageCircle, Bookmark, Share, MoreHorizontal } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import DOMPurify from 'dompurify';
-import {
-  likeArticle,
-  unlikeArticle,
-  bookmarkArticle,
-  unbookmarkArticle,
-  addComment
-} from "@/services/articleService"; // Adjust path if needed
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
-import axios from "axios";
-
+import { Skeleton } from "@/components/ui/skeleton";
+import { useTitle } from "@/hooks/use-title";
+import { api, errorText } from "@/lib/api";
+import { refreshArticles } from "@/lib/articles";
+import { useSession } from "@/lib/session";
+import { deleteArticle } from "@/services/articleService";
 
 const ArticleView = () => {
   const { id } = useParams();
-  const [article, setArticle] = useState(null);
-  const [comments, setComments] = useState([]);
-  const [likes, setLikes] = useState(0);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isBookmarked, setIsBookmarked] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [commentText, setCommentText] = useState("");
-    const { toast } = useToast();
-  const token = localStorage.getItem("token");
-  const isAuthenticated = !!token;
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const { user: me } = useSession();
 
+  const queryKey = ["article", id, me?.id];
+  const { data: article, error } = useQuery({
+    queryKey,
+    // Same names as in lists, so likes stay right in both.
+    queryFn: async () => {
+      const { data } = await api.get(`/article/${id}`);
+      return { ...data, likes: data.likeCount, comments: data.comments.length };
+    },
+    retry: 1,
+  });
+  useTitle(article?.title);
 
-
-  const [error, setError] = useState(null);
-
+  const isLoaded = Boolean(article);
   useEffect(() => {
-    const fetchArticle = async () => {
-      setError(null);
-      try {
-        const token = localStorage.getItem("token");
-        const response = await axios.get(`${API_BASE}/article/${id}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        setArticle(response.data);
-        setComments(response.data.comments || []);
-        setLikes(response.data.likeCount);
-        setIsLiked(response.data.isLiked);
-        setIsBookmarked(response.data.isBookmarked);
-      } catch (err) {
-        setError("Failed to load article.");
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (isLoaded && hash === "#comments") document.getElementById("comments")?.scrollIntoView();
+  }, [isLoaded, hash]);
 
-    fetchArticle();
-  }, [id]);
-
-  const handleLike = async () => {
-    try {
-      if (isLiked) {
-        await unlikeArticle(id); // backend call
-        setLikes(likes - 1);
-        setIsLiked(false);
-        toast({ description: "Removed from likes" });
-      } else {
-        await likeArticle(id); // backend call
-        setLikes(likes + 1);
-        setIsLiked(true);
-        toast({ description: "Added to likes ❤️" });
-      }
-    } catch (err) {
-      toast({
-        description: "Failed to update like",
-        variant: "destructive",
-      });
-    }
-  };
-  
-  const handleBookmark = async () => {
-    try {
-      if (isBookmarked) {
-        await unbookmarkArticle(id); // backend call
-        setIsBookmarked(false);
-        toast({ description: "Removed from bookmarks" });
-      } else {
-        await bookmarkArticle(id); // backend call
-        setIsBookmarked(true);
-        toast({ description: "Added to bookmarks 📚" });
-      }
-    } catch (err) {
-      toast({
-        description: "Failed to update bookmark",
-        variant: "destructive",
-      });
-    }
-  };
-  
-  const handleShare = async () => {
-    const url = `${window.location.origin}/article/${id}`;
-    
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: title,
-          text: excerpt,
-          url: url,
-        });
-      } catch (error) {
-        // User cancelled sharing or share failed
-      }
-    } else {
-      // Fallback to clipboard
-      try {
-        await navigator.clipboard.writeText(url);
-        toast({
-          description: "Article link copied to clipboard! 🔗",
-        });
-      } catch (error) {
-        toast({
-          description: "Failed to copy link",
-          variant: "destructive",
-        });
-      }
-    }
+  const removeArticle = async () => {
+    await deleteArticle(id);
+    navigate("/profile", { replace: true });
+    client.removeQueries({ queryKey: ["article", id] });
+    refreshArticles(client);
   };
 
-  const handleComment = async () => {
-    if (!commentText.trim()) {
-      toast({ description: "Comment cannot be empty", variant: "destructive" });
-      return;
-    }
-
-    try {
-      const newComment = { content: commentText.trim() };
-      const response = await addComment(id, newComment);
-      setComments((prev) => [response.data, ...prev]); // add new comment on top or bottom as you prefer
-      setCommentText("");
-      toast({ description: "Comment posted!" });
-    } catch (error) {
-      toast({ description: "Failed to post comment", variant: "destructive" });
-    }
-  };
-
-  if (error) {
-    return <div className="text-center text-muted-foreground py-10">{error}</div>;
+  if (error && !article) {
+    const missing = error.response?.status === 404;
+    return (
+      <Column title="Article" back>
+        <StateMessage
+          title={missing ? "This article isn't available" : "The article didn't load"}
+          action={<Button asChild variant="outline"><Link to="/">Find another article</Link></Button>}
+        >
+          {missing ? "The writer may have deleted it or made it private." : errorText(error)}
+        </StateMessage>
+      </Column>
+    );
   }
 
   if (!article) {
-    return <div className="text-center text-muted-foreground py-10">Loading article...</div>;
+    return (
+      <Column title="Article" back>
+        <div role="status" aria-label="Loading article" className="space-y-5 p-6">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </Column>
+    );
   }
 
+  const { author } = article;
+  const isMine = me?.id === author.id;
+  const profile = isMine ? "/profile" : `/profile/${author.id}`;
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8 max-w-3xl">
-        {/* Article Header */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-6 leading-tight">{article.title}</h1>
-          {article.thumbnail && (
-            <img
-              src={article.thumbnail}
-              alt="Article thumbnail"
-              className="w-full h-auto rounded-lg mb-6 shadow-sm"
-            />
-          )}
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center space-x-4">
-              <Avatar className="h-12 w-12">
-                <AvatarImage src={article.author.avatar} />
-                <AvatarFallback>{article.author.name.charAt(0)}</AvatarFallback>
-              </Avatar>
-              <div>
-                <Link
-                  to={`/profile/${article.author.id}`}
-                  className="text-base font-medium text-foreground hover:text-primary transition-smooth"
-                >
-                  {article.author.name}
-                </Link>
-                <div className="text-sm text-muted-foreground">
-                  {article.publishedAt} · {article.readTime} min read
-                </div>
-              </div>
-            </div>
-
-            <Button variant="ghost" size="sm">
-              <MoreHorizontal size={20} />
-            </Button>
+    <Column title="Article" back>
+      <article className="px-4 pb-3 pt-5 sm:px-8 sm:pt-7">
+        <div className="flex items-center gap-3">
+          <Link to={profile} tabIndex={-1} aria-hidden="true"><UserAvatar user={author} className="h-11 w-11" /></Link>
+          <div className="min-w-0 flex-1 leading-snug">
+            <p className="flex items-baseline gap-2">
+              <Link to={profile} className="truncate font-bold hover:underline">{author.name}</Link>
+              <TimeAgo date={article.publishedAt || article.createdAt} />
+            </p>
+            <p className="text-muted-foreground">{article.publishedAt ? `${article.readTime} min read` : "Draft. Only you can see it."}</p>
           </div>
-
-          {/* Action Bar */}
-          <div className="flex items-center justify-between border-t border-b border-border py-4">
-            <div className="flex items-center space-x-6">
-              <Button
-                onClick={handleLike}
-                variant="ghost"
-                size="sm"
-                className={`${isLiked ? 'text-red-500' : 'text-muted-foreground'} hover:text-red-500 transition-smooth`}
-              >
-                <Heart size={20} className={isLiked ? 'fill-current' : ''} />
-                <span className="ml-2">{likes}</span>
-              </Button>
-
-              <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground transition-smooth">
-                <MessageCircle size={20} />
-                <span className="ml-2">{article.comments.length}</span>
-              </Button>
-            </div>
-
-            <div className="flex items-center space-x-3">
-              <Button
-                onClick={handleBookmark}
-                variant="ghost"
-                size="sm"
-                className={`${isBookmarked ? 'text-primary' : 'text-muted-foreground'} hover:text-primary transition-smooth`}
-              >
-                <Bookmark size={20} className={isBookmarked ? 'fill-current' : ''} />
-              </Button>
-              <Button onClick={handleShare} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground transition-smooth">
-                <Share size={20} />
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Article Content */}
-        <div 
-          className="prose prose-lg max-w-none mb-12"
-          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(article.content) }}
-        >
-        </div>
-
-        {/* Author Bio */}
-        <Card className="p-6 mb-8 border-border">
-          <div className="flex items-start space-x-4">
-            <Avatar className="h-16 w-16">
-              <AvatarImage src={article.author.avatar} />
-              <AvatarFallback>{article.author.name.charAt(0)}</AvatarFallback>
-            </Avatar>
-            <div className="flex-1">
-              <h3 className="text-lg font-semibold text-foreground mb-2">{article.author.name}</h3>
-              <p className="text-muted-foreground mb-4">{article.author.bio}</p>
-              <Button variant="outline" size="sm">Follow</Button>
-            </div>
-          </div>
-        </Card>
-
-        {/* Comments Section */}
-        <div>
-          <h3 className="text-2xl font-semibold text-foreground mb-6">
-            {article.comments.length} {article.comments.length === 1 ? "Comment" : "Comments"}
-          </h3>
-
-          <div className="space-y-6">
-            {comments.map((comment) => (
-              <Card key={comment.id} className="p-4 border-border">
-                <div className="flex items-start space-x-3">
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src={comment.commenter.avatar} />
-                    <AvatarFallback>{comment.commenter?.name ? comment.commenter.name.charAt(0) : "?"}</AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <span className="text-sm font-medium text-foreground">{comment.commenter.name}</span>
-                      <span className="text-xs text-muted-foreground">@{comment.commenter.username}</span>
-                      <span className="text-xs text-muted-foreground">·</span>
-                      <span className="text-xs text-muted-foreground">{comment.publishedAt}</span>
-                    </div>
-                    <p className="text-sm text-foreground leading-relaxed mb-3">{comment.content}</p>
-                    <div className="flex items-center space-x-4">
-                      <Button variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-red-500 transition-smooth">
-                        <Heart size={14} />
-                        <span className="ml-1">1</span>
-                      </Button>
-                      <Button variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-foreground transition-smooth">
-                        Reply
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            ))}
-          </div>
-
-          {isAuthenticated ? (
-            <Card className="p-4 mt-6 border-border">
-              <div>
-                <textarea
-                  className="w-full border rounded p-2 text-sm text-foreground bg-background border-border mb-3"
-                  placeholder="Write a comment..."
-                  rows={3}
-                  onChange={(e) => {setCommentText(e.target.value);
-                    console.log(commentText)
-                  }}
-                />
-                <div className="flex justify-end">
-                  <Button size="sm" onClick={handleComment}>Post Comment</Button>
-                </div>
-              </div>
-            </Card>
+          {isMine ? (
+            <ArticleMenu id={article.id} onDelete={removeArticle} />
           ) : (
-            <Card className="p-4 mt-6 border-border">
-              <div className="text-center text-muted-foreground">
-                <p className="mb-4">Join the conversation</p>
-                <Button asChild>
-                  <Link to="/signin">Sign in to comment</Link>
-                </Button>
-              </div>
-            </Card>
+            <Button asChild variant="outline" size="sm"><Link to={profile}>View profile</Link></Button>
           )}
-
         </div>
-      </div>
-    </div>
+
+        <h2 className="mt-6 text-3xl leading-tight sm:text-4xl sm:leading-[1.15]">{article.title}</h2>
+        {article.thumbnail && (
+          <img src={article.thumbnail} alt="" className="mt-6 aspect-[16/10] w-full rounded-xl border bg-muted object-cover" />
+        )}
+        <div className="article-body mt-6" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(article.content) }} />
+
+        {article.tags?.length > 0 && (
+          <ul aria-label="Tags" className="mt-8 flex flex-wrap gap-x-4">
+            {article.tags.map((tag) => <li key={tag}><TagLink name={tag} /></li>)}
+          </ul>
+        )}
+        <ArticleActions article={article} className="mt-3" />
+      </article>
+
+      <section id="comments" aria-label="Comments" className="scroll-mt-4 border-t px-4 py-5 sm:px-8">
+        <Comments article={article} />
+      </section>
+      <MoreFromWriter author={author} isMine={isMine} exceptId={article.id} />
+    </Column>
   );
 };
 

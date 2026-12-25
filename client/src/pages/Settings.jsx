@@ -1,254 +1,130 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
+import AvatarPicker from "@/components/AvatarPicker";
+import Column from "@/components/Column";
+import Field from "@/components/Field";
+import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
-import { User, Bell, Shield, Palette, Camera } from "lucide-react";
-import axios from "axios";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { useTitle } from "@/hooks/use-title";
+import { api, errorText } from "@/lib/api";
+import { updateSessionUser, useSession } from "@/lib/session";
 import { uploadToCloudinary } from "@/utils/cloudinary";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
+const FIELDS = ["name", "username", "bio", "avatar", "location", "website"];
+
+// The API sends null for empty fields, but inputs need text.
+const toForm = (user) => Object.fromEntries(FIELDS.map((field) => [field, user[field] || ""]));
 
 const Settings = () => {
-  const [profile, setProfile] = useState({
-    name: "",
-    username: "",
-    bio: "",
-    avatarUrl: "",
-    location: "",
-    website: "",
-  });
-  const [notifications, setNotifications] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
-  const [publicProfile, setPublicProfile] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState("");
+  const { toast } = useToast();
+  const client = useQueryClient();
+  const { user: me } = useSession();
+  useTitle("Settings");
+  const { resolvedTheme, setTheme } = useTheme();
+  const [profile, setProfile] = useState(toForm({}));
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [avatarFile, setAvatarFile] = useState(null);
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await axios.get(`${API_BASE}/user`, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        });
-        setProfile(res.data);
-        setPreviewUrl(res.data.avatar || ""); // ✅ avatar not avatarUrl
+        const res = await api.get("/user");
+        setProfile(toForm(res.data));
+        setLoaded(true);
       } catch (err) {
-        console.error("Failed to fetch profile", err);
+        setError(`Your profile didn't load. ${errorText(err)}`);
       }
     };
 
     fetchProfile();
   }, []);
 
-  const handleAvatarUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setAvatarFile(file);
+  const handleChange = (e) => setProfile({ ...profile, [e.target.id]: e.target.value });
 
-    // Show local preview
-    const localUrl = URL.createObjectURL(file);
-    setPreviewUrl(localUrl);
-  };
-
-  const handleChange = (e) => {
-    setProfile({ ...profile, [e.target.id]: e.target.value });
-  };
-
-  const handleSave = async () => {
-    setLoading(true);
-    setMessage(null);
-
+  // Returns null when the upload fails, so the rest of the profile can still be saved.
+  const uploadPicture = async () => {
     try {
-      let finalAvatarUrl = profile.avatar;
-
-      // Only upload if user selected a new file
-      if (avatarFile) {
-        finalAvatarUrl = await uploadToCloudinary(avatarFile, "avatars");
-      }
-
-      const res = await axios.put(
-        `${API_BASE}/user`,
-        {
-          ...profile,
-          avatar: finalAvatarUrl, // ✅ match backend field
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        }
-      );
-
-      setProfile(res.data.user);
-      setMessage("Profile updated successfully.");
-      setAvatarFile(null);
+      return await uploadToCloudinary(avatarFile, "avatars");
     } catch (err) {
       // The full error holds the upload signature, so log only its message.
-      console.error("Failed to update profile:", err.message);
-      setMessage("Failed to update profile.");
-    } finally {
-      setLoading(false);
+      console.error("Picture upload failed:", err.message);
+      return null;
     }
   };
 
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+
+    try {
+      const newPicture = avatarFile && (await uploadPicture());
+      const res = await api.put("/user", { ...profile, avatar: newPicture || profile.avatar });
+      const saved = toForm(res.data.user);
+      setProfile(saved);
+      updateSessionUser(saved);
+      client.invalidateQueries(); // the name and picture appear on every page
+
+      if (avatarFile && !newPicture) {
+        // The chosen picture stays, so saving again retries it.
+        setError("Your picture didn't upload, but everything else is saved. Save again to retry, or choose a smaller picture.");
+      } else {
+        setAvatarFile(null);
+        toast({ description: "Changes saved" });
+      }
+    } catch (err) {
+      setError(`Your changes weren't saved. ${errorText(err)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-subtle">
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">Settings</h1>
-          <p className="text-muted-foreground">Manage your Deep account preferences</p>
+    <Column title="Settings">
+      <form onSubmit={handleSave} className="p-5 sm:p-7">
+        <fieldset disabled={!loaded || saving} className="space-y-6">
+          <legend className="mb-5 text-lg font-bold">Profile</legend>
+          <AvatarPicker user={{ ...profile, id: me?.id }} file={avatarFile} onPick={setAvatarFile} />
+          <Field id="name" label="Name" value={profile.name} onChange={handleChange} maxLength={255} required />
+          <Field id="username" label="Username" value={profile.username} onChange={handleChange} minLength={3} maxLength={20} required />
+          <Field
+            as={Textarea}
+            id="bio"
+            label="Bio"
+            hint="Shown on your profile and under your articles"
+            rows={4}
+            value={profile.bio}
+            onChange={handleChange}
+            maxLength={2000}
+            className="text-base md:text-sm"
+          />
+          <Field id="location" label="Location" value={profile.location} onChange={handleChange} maxLength={255} />
+          <Field id="website" label="Website" value={profile.website} onChange={handleChange} maxLength={255} placeholder="example.com" />
+          <FormError>{error}</FormError>
+          <Button type="submit">{saving ? "Saving..." : "Save changes"}</Button>
+        </fieldset>
+      </form>
+
+      <section className="border-t p-5 sm:p-7">
+        <h2 className="text-lg">Appearance</h2>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <Label htmlFor="dark-mode" className="text-base">Dark mode</Label>
+          <Switch
+            id="dark-mode"
+            checked={resolvedTheme === "dark"}
+            onCheckedChange={(on) => setTheme(on ? "dark" : "light")}
+          />
         </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
-          {/* Sidebar Navigation */}
-          <div className="xl:col-span-1 hidden xl:block">
-            <Card className="p-4 border-border">
-              <div className="space-y-2">
-                <Button variant="ghost" className="w-full justify-start bg-accent text-accent-foreground">
-                  <User size={16} className="mr-2" />
-                  Profile
-                </Button>
-                <Button variant="ghost" className="w-full justify-start">
-                  <Bell size={16} className="mr-2" />
-                  Notifications
-                </Button>
-                <Button variant="ghost" className="w-full justify-start">
-                  <Shield size={16} className="mr-2" />
-                  Privacy
-                </Button>
-                <Button variant="ghost" className="w-full justify-start">
-                  <Palette size={16} className="mr-2" />
-                  Appearance
-                </Button>
-              </div>
-            </Card>
-          </div>
-
-          {/* Settings Content */}
-          <div className="xl:col-span-3 space-y-6">
-            {/* Profile Card */}
-            <Card className="p-6 border-border">
-              <div className="flex items-center space-x-2 mb-4">
-                <User size={20} />
-                <h2 className="text-xl font-semibold text-foreground">Profile Settings</h2>
-              </div>
-
-              <div className="space-y-4">
-                {/* Avatar Preview */}
-                <div>
-                  <Label>Avatar</Label>
-                  <div className="relative w-24 h-24 mt-2">
-                    <label htmlFor="avatar-upload" className="cursor-pointer group">
-                      <img
-                        src={previewUrl || "/placeholder.png"}
-                        alt="Avatar"
-                        className="w-24 h-24 rounded-full object-cover border border-border transition-transform duration-200 group-hover:scale-105"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center rounded-full transition-opacity">
-                        <Camera className="text-white" size={20} />
-                      </div>
-                    </label>
-                    <input
-                      id="avatar-upload"
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={handleAvatarUpload}
-                    />
-                  </div>
-                </div>
-
-                {/* Inputs */}
-                <div>
-                  <Label htmlFor="name">Full Name</Label>
-                  <Input id="name" value={profile.name} onChange={handleChange} />
-                </div>
-                <div>
-                  <Label htmlFor="username">Username</Label>
-                  <Input id="username" value={profile.username} onChange={handleChange} />
-                </div>
-                <div>
-                  <Label htmlFor="bio">Bio</Label>
-                  <Input id="bio" value={profile.bio} onChange={handleChange} />
-                </div>
-                <div>
-                  <Label htmlFor="location">Location</Label>
-                  <Input id="location" value={profile.location} onChange={handleChange} />
-                </div>
-                <div>
-                  <Label htmlFor="website">Website</Label>
-                  <Input id="website" value={profile.website} onChange={handleChange} />
-                </div>
-              </div>
-            </Card>
-
-            {/* Notifications */}
-            <Card className="p-6 border-border">
-              <div className="flex items-center space-x-2 mb-4">
-                <Bell size={20} />
-                <h2 className="text-xl font-semibold text-foreground">Notifications</h2>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label>Email Notifications</Label>
-                  <p className="text-xs text-muted-foreground">Receive notifications via email</p>
-                </div>
-                <Switch checked={notifications} onCheckedChange={setNotifications} />
-              </div>
-            </Card>
-
-            {/* Privacy */}
-            <Card className="p-6 border-border">
-              <div className="flex items-center space-x-2 mb-4">
-                <Shield size={20} />
-                <h2 className="text-xl font-semibold text-foreground">Privacy & Security</h2>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label>Public Profile</Label>
-                  <p className="text-xs text-muted-foreground">Make your profile visible to everyone</p>
-                </div>
-                <Switch checked={publicProfile} onCheckedChange={setPublicProfile} />
-              </div>
-            </Card>
-
-            {/* Appearance */}
-            <Card className="p-6 border-border">
-              <div className="flex items-center space-x-2 mb-4">
-                <Palette size={20} />
-                <h2 className="text-xl font-semibold text-foreground">Appearance</h2>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label>Dark Mode</Label>
-                  <p className="text-xs text-muted-foreground">Switch to dark theme</p>
-                </div>
-                <Switch checked={darkMode} onCheckedChange={setDarkMode} />
-              </div>
-            </Card>
-
-            {/* Save Button */}
-            <div className="flex justify-between items-center">
-              {message && <span className="text-sm text-muted-foreground">{message}</span>}
-              <Button
-                onClick={handleSave}
-                className="gradient-primary text-primary-foreground shadow-elegant"
-                disabled={loading}
-              >
-                {loading ? "Saving..." : "Save Changes"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+        <p className="mt-1 text-sm text-muted-foreground">Changes this device only.</p>
+      </section>
+    </Column>
   );
 };
 
