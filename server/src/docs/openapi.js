@@ -200,6 +200,7 @@ module.exports = {
       Login: object({ email: { type: "string", format: "email" }, password: { type: "string", format: "password" } }, ["email", "password"]),
       Session: object({ token: string, user: object({ id: integer, username: string, name: string, email: string, bio: nullable, avatar: nullable }) }),
       Person: object({ id: integer, username: string, name: string, avatar: nullable }),
+      Author: { allOf: [ref("Person"), object({ isFollowed: boolean })] },
       User: object({ id: integer, email: string, ...profileFields, createdAt: date, updatedAt: date }),
       ProfileChanges: object(profileFields),
       Profile: object({
@@ -220,7 +221,7 @@ module.exports = {
       ArticleCard: object({
         ...articleBase,
         tags,
-        author: ref("Person"),
+        author: ref("Author"),
         readTime: { type: "integer", description: "Minutes" },
         totalLikes: integer,
         totalBookmarks: integer,
@@ -232,7 +233,7 @@ module.exports = {
         ...articleBase,
         content: string,
         tags,
-        author: { allOf: [ref("Person"), object({ bio: nullable })] },
+        author: { allOf: [ref("Author"), object({ bio: nullable })] },
         comments: list("Comment"),
         readTime: { type: "integer", description: "Minutes" },
         likeCount: integer,

@@ -1,6 +1,7 @@
 const { sequelize, Article, User, Like, Bookmark, Comment } = require("../models");
 const cloudinary = require("../utils/cloudinary");
 const { saveTags, tagsPerArticle } = require("../services/articleTags");
+const { followedByUser } = require("../services/follows");
 const HttpError = require("../utils/HttpError");
 const { cleanHtml, isBlank, makeExcerpt, getReadTime } = require("../utils/articleText");
 const { findVisibleArticle, findOwnArticle } = require("../utils/articleAccess");
@@ -81,7 +82,7 @@ exports.getArticle = async (req, res) => {
 
   const articleId = article.id;
   const mine = viewerId && { where: { articleId, userId: viewerId } };
-  const [comments, tags, likeCount, bookmarkCount, liked, bookmarked] = await Promise.all([
+  const [comments, tags, likeCount, bookmarkCount, liked, bookmarked, followed] = await Promise.all([
     Comment.findAll({
       where: { articleId },
       include: [{ model: User, as: "commenter", attributes: ["id", "username", "name", "avatar"] }],
@@ -92,10 +93,13 @@ exports.getArticle = async (req, res) => {
     Bookmark.count({ where: { articleId } }),
     mine && Like.count(mine),
     mine && Bookmark.count(mine),
+    followedByUser([article.authorId], viewerId),
   ]);
 
+  const details = article.toJSON();
   res.json({
-    ...article.toJSON(),
+    ...details,
+    author: { ...details.author, isFollowed: followed.has(article.authorId) },
     tags: tags.get(articleId) || [],
     comments,
     likeCount,

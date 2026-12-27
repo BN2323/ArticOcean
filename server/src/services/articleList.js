@@ -1,6 +1,7 @@
 const { Op, fn, col, literal } = require("sequelize");
 const { Article, User, Like, Bookmark, Comment } = require("../models");
 const { tagsPerArticle, hasTag } = require("./articleTags");
+const { followedByUser } = require("./follows");
 const { makeExcerpt, getReadTime } = require("../utils/articleText");
 const { toQuery } = require("../utils/pagination");
 const cursors = require("../utils/cursor");
@@ -26,19 +27,21 @@ const savedByUser = async (Model, articleIds, userId) => {
 const addDetails = async (articles, viewerId) => {
   if (!articles.length) return [];
   const ids = articles.map((a) => a.id);
-  const [likes, bookmarks, comments, tags, liked, bookmarked] = await Promise.all([
+  const [likes, bookmarks, comments, tags, liked, bookmarked, followed] = await Promise.all([
     countPerArticle(Like, ids),
     countPerArticle(Bookmark, ids),
     countPerArticle(Comment, ids),
     tagsPerArticle(ids),
     savedByUser(Like, ids, viewerId),
     savedByUser(Bookmark, ids, viewerId),
+    followedByUser(articles.map((a) => a.authorId), viewerId),
   ]);
 
   return articles.map((article) => {
     const { content, ...card } = article.toJSON();
     return {
       ...card,
+      author: { ...card.author, isFollowed: followed.has(article.authorId) },
       excerpt: makeExcerpt(content),
       readTime: getReadTime(content),
       tags: tags.get(article.id) || [],

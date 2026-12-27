@@ -32,7 +32,7 @@ test("uses the same number of queries for 2 articles or 25", async () => {
   const small = await load(2);
   const large = await load(25);
   assert.equal(large, small);
-  assert.ok(large <= 9, `used ${large} queries`);
+  assert.ok(large <= 10, `used ${large} queries`);
 });
 
 test("likes and bookmarks show up in totals, trending and saved lists", async () => {
@@ -59,6 +59,20 @@ test("following fills the following feed", async () => {
   assert.equal((await api.post(`/api/follow/${author.id}/follow`).set(reader.auth)).status, 200);
   assert.equal((await api.post(`/api/follow/${reader.id}/follow`).set(reader.auth)).status, 400);
   assert.equal((await api.get("/api/feed/following").set(reader.auth)).headers["x-total-count"], "25");
+});
+
+test("articles say whether you follow the author", async () => {
+  const follows = async (user) => {
+    const ask = (url) => (user ? api.get(url).set(user.auth) : api.get(url));
+    const [feed, article] = await Promise.all([ask("/api/feed?limit=1"), ask(`/api/article/${articles[0].id}`)]);
+    return [feed.body[0].author.isFollowed, article.body.author.isFollowed];
+  };
+  assert.deepEqual(await follows(reader), [true, true]);
+  assert.deepEqual(await follows(author), [false, false]);
+  assert.deepEqual(await follows(null), [false, false]);
+
+  const saved = await api.get("/api/feed/liked").set(reader.auth);
+  assert.equal(saved.body[0].author.isFollowed, true);
 });
 
 test("a profile shows totals and hides private articles from others", async () => {
