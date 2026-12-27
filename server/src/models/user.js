@@ -31,7 +31,6 @@ module.exports = (sequelize) => {
     },
     password: {
       type: DataTypes.STRING,
-      allowNull: false,
       validate: {
         len: {
           args: [6],
@@ -48,13 +47,16 @@ module.exports = (sequelize) => {
     location: DataTypes.STRING,
     joinDate: DataTypes.DATE,
     website: DataTypes.STRING,
+    googleId: DataTypes.STRING,
+    emailVerifiedAt: DataTypes.DATE,
+    tokenVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   }, {
     hooks: {
       beforeCreate: async (user) => {
-        user.password = await bcrypt.hash(user.password, 10);
+        if (user.password) user.password = await bcrypt.hash(user.password, 10);
       },
       beforeUpdate: async (user) => {
-        if (user.changed("password")) {
+        if (user.changed("password") && user.password) {
           user.password = await bcrypt.hash(user.password, 10);
         }
       }
@@ -62,11 +64,11 @@ module.exports = (sequelize) => {
   });
 
   User.prototype.validatePassword = async function(password) {
-    return await bcrypt.compare(password, this.password);
+    return Boolean(this.password) && (await bcrypt.compare(password, this.password));
   };
 
   User.prototype.toJSON = function() {
-    const { password, ...safeUser } = this.get({ plain: true });
+    const { password, googleId, tokenVersion, ...safeUser } = this.get({ plain: true });
     return safeUser;
   };
 

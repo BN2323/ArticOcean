@@ -10,8 +10,8 @@ const start = async () => {
     process.exit(1);
   }
 
-  const columns = await sequelize.getQueryInterface().describeTable("Articles").catch(() => ({}));
-  if (!columns.publishedAt) {
+  const columns = await sequelize.getQueryInterface().describeTable("Users").catch(() => ({}));
+  if (!columns.tokenVersion) {
     console.error("The database is not up to date. Run this first: npm run migrate");
     process.exit(1);
   }

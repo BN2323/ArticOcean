@@ -20,6 +20,8 @@ const username = z.string("Username is required").trim()
 const newPassword = z.string("Password is required").min(8, "Password must be at least 8 characters")
   .refine((v) => Buffer.byteLength(v) <= 72, "Password is too long");
 
+const code = z.string("Code is required").trim().regex(/^\d{6}$/, "The code has 6 digits");
+
 // The website adds https:// itself.
 const website = optionalText("Website", 255).transform((v) => v?.replace(/^https?:\/\//i, ""));
 
@@ -74,6 +76,10 @@ module.exports = {
     avatar: webImage("Avatar").nullish(),
   }),
   login: z.object({ email: email.min(1, "Email is required"), password: z.string("Password is required").min(1, "Password is required") }),
+  google: z.object({ credential: z.string("Google sign in failed").min(1, "Google sign in failed").max(5000, "Google sign in failed") }),
+  forgotPassword: z.object({ email: email.pipe(z.email("Please provide a valid email address").max(255)) }),
+  resetPassword: z.object({ email: email.min(1, "Email is required"), code, password: newPassword }),
+  verifyEmail: z.object({ code }),
   profile: z.object({
     username: username.optional(),
     name: text("Name", 255).optional(),

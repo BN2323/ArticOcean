@@ -29,6 +29,10 @@ const start = async () => {
     DB_USER: "postgres",
     DB_PASS: "postgres",
     DB_SSL: "",
+    RESEND_API_KEY: "test-key",
+    MAIL_FROM: "ArticOcean <test@example.com>",
+    GOOGLE_CLIENT_ID: "test-client",
+    WEBSITE_URL: "https://website.example",
     TRUST_PROXY: process.env.TRUST_PROXY ?? "",
   });
   database = await PGlite.create();

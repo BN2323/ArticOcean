@@ -7,6 +7,7 @@ const string = { type: "string" };
 const integer = { type: "integer" };
 const boolean = { type: "boolean" };
 const date = { type: "string", format: "date-time" };
+const code = { type: "string", pattern: "^[0-9]{6}$" };
 const nullable = { type: ["string", "null"] };
 
 const pathId = (name) => ({ name, in: "path", required: true, schema: { type: "integer", minimum: 1 } });
@@ -36,7 +37,8 @@ const ERRORS = {
   404: "Not found",
   409: "Username or email already used",
   413: "Too large",
-  429: "Too many failed tries",
+  429: "Too many tries",
+  503: "Not set up on this server",
 };
 const errors = (...codes) =>
   Object.fromEntries(codes.map((code) => [code, { description: ERRORS[code], ...json(ref("Error")) }]));
@@ -89,6 +91,21 @@ module.exports = {
     },
     "/auth/login": {
       post: operation("Auth", "Sign in", { body: "Login", returns: ref("Session"), fails: [400, 429] }),
+    },
+    "/auth/google": {
+      post: operation("Auth", "Sign in or sign up with Google. Answers 201 for a new account", { body: "GoogleLogin", returns: ref("Session"), fails: [400, 401, 409, 429, 503] }),
+    },
+    "/auth/forgot-password": {
+      post: operation("Auth", "Email a 6 digit code. The answer is the same when the email has no account", { body: "ForgotPassword", fails: [400, 429, 503] }),
+    },
+    "/auth/reset-password": {
+      post: operation("Auth", "Set a new password with the code, and sign out every device", { body: "ResetPassword", fails: [400, 429] }),
+    },
+    "/auth/verify-email/send": {
+      post: operation("Auth", "Email a code to confirm your address", { security: signedIn, fails: [400, 401, 429, 503] }),
+    },
+    "/auth/verify-email": {
+      post: operation("Auth", "Confirm your email with the code", { security: signedIn, body: "VerifyEmail", fails: [400, 401, 429] }),
     },
     "/feed": {
       get: operation("Feed", "Public articles", {
@@ -198,7 +215,11 @@ module.exports = {
         ["username", "password", "name", "email"]
       ),
       Login: object({ email: { type: "string", format: "email" }, password: { type: "string", format: "password" } }, ["email", "password"]),
-      Session: object({ token: string, user: object({ id: integer, username: string, name: string, email: string, bio: nullable, avatar: nullable }) }),
+      Session: object({ token: string, user: object({ id: integer, username: string, name: string, email: string, bio: nullable, avatar: nullable, isEmailVerified: boolean }) }),
+      GoogleLogin: object({ credential: { type: "string", description: "The ID token from the Google button" } }, ["credential"]),
+      ForgotPassword: object({ email: { type: "string", format: "email" } }, ["email"]),
+      ResetPassword: object({ email: { type: "string", format: "email" }, code, password: { type: "string", format: "password", minLength: 8 } }, ["email", "code", "password"]),
+      VerifyEmail: object({ code }, ["code"]),
       Person: object({ id: integer, username: string, name: string, avatar: nullable }),
       Author: { allOf: [ref("Person"), object({ isFollowed: boolean })] },
       User: object({ id: integer, email: string, ...profileFields, createdAt: date, updatedAt: date }),
@@ -213,6 +234,7 @@ module.exports = {
         followers: integer,
         following: integer,
         isFollowed: boolean,
+        isEmailVerified: { type: "boolean", description: "Only on your own profile" },
       }),
       NewArticle: object(articleFields, ["title", "content"]),
       ArticleChanges: object(articleFields),

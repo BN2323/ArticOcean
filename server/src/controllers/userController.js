@@ -9,7 +9,8 @@ const FIRST_PAGE = { page: 1, limit: 20 };
 
 const articlesOf = (userId, viewerId) => ({ authorId: userId, ...(userId === viewerId ? PUBLISHED : listedWhere()) });
 
-const sendProfile = async (res, userId, viewerId) => {
+const sendProfile = async (res, userId, viewer) => {
+  const viewerId = viewer?.id;
   const user = await User.findByPk(userId, { attributes: PROFILE_FIELDS });
   if (!user) throw new HttpError(404, "User not found");
 
@@ -31,11 +32,12 @@ const sendProfile = async (res, userId, viewerId) => {
     followers,
     following,
     isFollowed: followed > 0,
+    ...(viewer?.id === user.id && { isEmailVerified: Boolean(viewer.emailVerifiedAt) }),
   });
 };
 
-exports.getProfile = (req, res) => sendProfile(res, req.valid.params.id, req.user?.id);
-exports.getMyProfile = (req, res) => sendProfile(res, req.user.id, req.user.id);
+exports.getProfile = (req, res) => sendProfile(res, req.valid.params.id, req.user);
+exports.getMyProfile = (req, res) => sendProfile(res, req.user.id, req.user);
 
 exports.getUserArticles = async (req, res) => {
   const { query } = req.valid;

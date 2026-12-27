@@ -17,7 +17,9 @@ app.use(cors({ origin: config.CORS_ORIGINS.length ? config.CORS_ORIGINS : "*", e
 app.use(express.json({ limit: "10mb" }));
 
 app.get("/", (req, res) => res.send("API Running"));
-app.get("/health", async (req, res) => {
+// Called every few seconds. It leaves the database alone so Neon can sleep and save its free hours.
+app.get("/health", (req, res) => res.json({ status: "ok" }));
+app.get("/health/database", async (req, res) => {
   await sequelize.authenticate();
   res.json({ status: "ok" });
 });

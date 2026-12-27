@@ -22,6 +22,8 @@ async function authMiddleware(req, res, next) {
 
   const user = await User.findByPk(decoded.id);
   if (!user) throw new HttpError(401, "Unauthorized");
+  // The version goes up when a password is reset, which signs out older logins.
+  if ((decoded.version ?? 0) !== user.tokenVersion) throw new HttpError(401, "Invalid token");
 
   req.user = user;
   next();

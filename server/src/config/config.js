@@ -16,5 +16,10 @@ module.exports = {
   PORT: process.env.PORT || 4000,
   JWT_SECRET,
   TRUST_PROXY: Number(process.env.TRUST_PROXY) || 0,
+  IS_PRODUCTION: process.env.NODE_ENV === "production",
+  WEBSITE_URL: (process.env.WEBSITE_URL || "http://localhost:8080").replace(/\/+$/, ""),
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
+  MAIL_FROM: process.env.MAIL_FROM,
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   CORS_ORIGINS: (process.env.CORS_ORIGINS || "").split(",").map((o) => o.trim()).filter(Boolean),
 };

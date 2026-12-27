@@ -8,6 +8,7 @@ const defineFollow = require("./follower");
 const defineComment = require("./comment");
 const defineTag = require("./tag");
 const defineArticleTag = require("./articleTag");
+const defineEmailCode = require("./emailCode");
 
 const sequelize = new Sequelize(database.production);
 
@@ -19,6 +20,7 @@ const Follow = defineFollow(sequelize);
 const Comment = defineComment(sequelize);
 const Tag = defineTag(sequelize);
 const ArticleTag = defineArticleTag(sequelize);
+const EmailCode = defineEmailCode(sequelize);
 
 User.belongsToMany(User, {
   as: "followers",
@@ -82,4 +84,5 @@ module.exports = {
   Comment,
   Tag,
   ArticleTag,
+  EmailCode,
 };
