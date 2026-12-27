@@ -24,7 +24,7 @@ services:
       - key: DB_SSL
         value: "true"
       - key: TRUST_PROXY
-        value: "1"
+        value: "3"
       - key: CORS_ORIGINS
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
