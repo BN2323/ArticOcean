@@ -1,4 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/article/:id(\\d+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|WhatsApp|Slackbot|Discordbot|SkypeUriPreview|Pinterest|redditbot).*"
+        }
+      ],
+      "destination": "https://api.articocean.bunnaroth.com/share/article/:id"
+    },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }
