@@ -90,7 +90,7 @@ Any other host works too if it can build `server/Dockerfile`. Tables are created
 | --- | --- |
 | `CORS_ORIGINS` | Your website's address |
 | `DB_SSL` | `true` if the database requires SSL |
-| `TRUST_PROXY` | Number of proxies in front of the API, usually `1` |
+| `TRUST_PROXY` | Number of proxies in front of the API: `3` on Render. If it is wrong, the login limit can block everyone or be avoided |
 
 ## Commands
 
