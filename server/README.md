@@ -55,6 +55,8 @@ Then fill in:
 | `DB_USER`, `DB_PASS` | Your PostgreSQL user and password |
 | `JWT_SECRET` | A long random string. `.env.example` shows how to make one |
 | `CLOUDINARY_*` | Keys from your Cloudinary account, needed for image uploads |
+| `RESEND_API_KEY` | Leave empty. Codes are then printed in the terminal instead of emailed |
+| `GOOGLE_CLIENT_ID` | Only needed for Google sign in |
 
 **3. Create the tables and start the server:**
 
@@ -68,7 +70,8 @@ Run `npm run migrate` again whenever new files appear in `migrations`.
 
 ## Check that it works
 
-- http://localhost:4000/health shows `{"status":"ok"}` when the API and database are connected
+- http://localhost:4000/health shows `{"status":"ok"}` when the API runs
+- http://localhost:4000/health/database also checks the database
 - http://localhost:4000/api/docs has every route, and you can try them there
 
 | Problem | Fix |
@@ -91,6 +94,17 @@ Any other host works too if it can build `server/Dockerfile`. Tables are created
 | `CORS_ORIGINS` | Your website's address |
 | `DB_SSL` | `true` if the database requires SSL |
 | `TRUST_PROXY` | Number of proxies in front of the API: `3` on Render. If it is wrong, the login limit can block everyone or be avoided |
+| `WEBSITE_URL` | Your website's address, used in link previews |
+| `RESEND_API_KEY`, `MAIL_FROM` | From resend.com, with your domain confirmed there. Without them, password reset answers `503` |
+| `GOOGLE_CLIENT_ID` | OAuth client ID from Google Cloud. Without it, Google sign in answers `503` |
+
+Render's free plan sleeps after 15 minutes. To keep it awake, have cron-job.org open `/health` every 10 minutes. Don't use `/health/database` for this: it keeps Neon awake too and uses up its free hours.
+
+To make someone an admin, who can review reports, run this in the database:
+
+```sql
+UPDATE "Users" SET "isAdmin" = true WHERE username = 'your_username';
+```
 
 ## Commands
 
@@ -110,7 +124,7 @@ Any other host works too if it can build `server/Dockerfile`. Tables are created
 | `src/validation` | Rules for incoming data |
 | `src/middlewares` | Login, input checks, login limit and errors |
 | `src/controllers` | What each route does |
-| `src/services` | Article lists shared by several controllers |
+| `src/services` | Work shared by controllers: lists, emails, codes, Google, notifications |
 | `src/models` | Database tables and how they connect |
 | `migrations` | Changes to the database, in order |
 | `tests` | API tests |

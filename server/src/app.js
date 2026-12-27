@@ -40,6 +40,8 @@ app.use("/api", require("./routes/like"));
 app.use("/api", require("./routes/bookmark"));
 app.use("/api", require("./routes/comment"));
 
+app.use("/share", require("./routes/share"));
+
 app.use(notFound);
 app.use(errorHandler);
 
