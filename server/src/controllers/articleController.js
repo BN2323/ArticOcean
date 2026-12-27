@@ -2,6 +2,7 @@ const { sequelize, Article, User, Like, Bookmark, Comment } = require("../models
 const cloudinary = require("../utils/cloudinary");
 const { saveTags, tagsPerArticle } = require("../services/articleTags");
 const { followedByUser } = require("../services/follows");
+const { visibleComments } = require("../services/comments");
 const HttpError = require("../utils/HttpError");
 const { cleanHtml, isBlank, makeExcerpt, getReadTime } = require("../utils/articleText");
 const { findVisibleArticle, findOwnArticle } = require("../utils/articleAccess");
@@ -84,7 +85,7 @@ exports.getArticle = async (req, res) => {
   const mine = viewerId && { where: { articleId, userId: viewerId } };
   const [comments, tags, likeCount, bookmarkCount, liked, bookmarked, followed] = await Promise.all([
     Comment.findAll({
-      where: { articleId },
+      where: visibleComments(articleId, viewerId),
       include: [{ model: User, as: "commenter", attributes: ["id", "username", "name", "avatar"] }],
       order: [["createdAt", "ASC"], ["id", "ASC"]],
     }),

@@ -91,6 +91,13 @@ module.exports = {
   createArticle: article,
   createDraft: draft.partial(),
   updateArticle: draft.partial(),
-  comment: z.object({ content: text("Comment", 2000) }),
+  comment: z.object({ content: text("Comment", 2000), parentId: id.nullish() }),
+  report: z.object({
+    type: z.enum(["article", "comment", "user"], "Type must be article, comment or user"),
+    id,
+    reason: z.enum(["spam", "abuse", "other"], "Reason must be spam, abuse or other"),
+  }),
+  reportList: page.extend({ status: z.enum(["open", "removed", "dismissed"], "Invalid status").default("open") }),
+  reportAction: z.object({ action: z.enum(["remove", "dismiss"], "Action must be remove or dismiss") }),
   uploadFolder: z.object({ folder: z.enum(["avatars", "thumbnails"], "Invalid folder").default("thumbnails") }),
 };

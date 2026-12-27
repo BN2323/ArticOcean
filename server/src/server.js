@@ -11,7 +11,7 @@ const start = async () => {
   }
 
   const columns = await sequelize.getQueryInterface().describeTable("Users").catch(() => ({}));
-  if (!columns.tokenVersion) {
+  if (!columns.isAdmin) {
     console.error("The database is not up to date. Run this first: npm run migrate");
     process.exit(1);
   }

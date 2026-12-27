@@ -8,6 +8,9 @@ const integer = { type: "integer" };
 const boolean = { type: "boolean" };
 const date = { type: "string", format: "date-time" };
 const code = { type: "string", pattern: "^[0-9]{6}$" };
+const nullableId = { type: ["integer", "null"] };
+const reportType = { type: "string", enum: ["article", "comment", "user"] };
+const reportReason = { type: "string", enum: ["spam", "abuse", "other"] };
 const nullable = { type: ["string", "null"] };
 
 const pathId = (name) => ({ name, in: "path", required: true, schema: { type: "integer", minimum: 1 } });
@@ -84,7 +87,7 @@ module.exports = {
     description: "Write, read, like, bookmark and discuss articles. Sign in with POST /auth/login, then send the token as `Authorization: Bearer <token>`.",
   },
   servers: [{ url: "/api" }],
-  tags: ["Auth", "Feed", "Articles", "Comments", "Likes and bookmarks", "Users", "Uploads"].map((name) => ({ name })),
+  tags: ["Auth", "Feed", "Articles", "Comments", "Likes and bookmarks", "Users", "Notifications", "Reports", "Uploads"].map((name) => ({ name })),
   paths: {
     "/auth/register": {
       post: operation("Auth", "Create an account", { body: "Register", ok: 201, returns: ref("Session"), fails: [400, 409, 429] }),
@@ -189,6 +192,37 @@ module.exports = {
       parameters: [pathId("id")],
       delete: operation("Users", "Unfollow a user", { security: signedIn, fails: [400, 401, 404] }),
     },
+    "/user/{id}/block": {
+      parameters: [pathId("id")],
+      post: operation("Users", "Block a user. You stop following each other", { security: signedIn, fails: [400, 401, 404] }),
+      delete: operation("Users", "Unblock a user", { security: signedIn, fails: [400, 401] }),
+    },
+    "/user/blocked": {
+      get: operation("Users", "People you blocked", { security: signedIn, parameters: paging, returns: list("Person"), paged: true, fails: [400, 401] }),
+    },
+    "/notifications": {
+      get: operation("Notifications", "Your notifications, newest first", { security: signedIn, parameters: paging, returns: list("Notification"), paged: true, fails: [400, 401] }),
+    },
+    "/notifications/unread-count": {
+      get: operation("Notifications", "How many you haven't read", { security: signedIn, returns: object({ count: integer }), fails: [401] }),
+    },
+    "/notifications/read": {
+      put: operation("Notifications", "Mark all as read", { security: signedIn, fails: [401] }),
+    },
+    "/report": {
+      post: operation("Reports", "Report an article, comment or user", { security: signedIn, body: "NewReport", ok: 201, fails: [400, 401, 404] }),
+      get: operation("Reports", "Reports to review, oldest first. Admins only", {
+        security: signedIn,
+        parameters: [...paging, query("status", { type: "string", enum: ["open", "removed", "dismissed"], default: "open" })],
+        returns: list("Report"),
+        paged: true,
+        fails: [400, 401, 403],
+      }),
+    },
+    "/report/{id}": {
+      parameters: [pathId("id")],
+      put: operation("Reports", "Remove what was reported, or dismiss the report. Admins only", { security: signedIn, body: "ReportAction", fails: [400, 401, 403, 404] }),
+    },
     "/cloudinary/signature": {
       get: operation("Uploads", "Permission to upload one image to Cloudinary", {
         security: signedIn,
@@ -234,6 +268,7 @@ module.exports = {
         followers: integer,
         following: integer,
         isFollowed: boolean,
+        isBlocked: boolean,
         isEmailVerified: { type: "boolean", description: "Only on your own profile" },
       }),
       NewArticle: object(articleFields, ["title", "content"]),
@@ -263,8 +298,29 @@ module.exports = {
         isLiked: boolean,
         isBookmarked: boolean,
       }),
-      NewComment: object({ content: { type: "string", maxLength: 2000 } }, ["content"]),
-      Comment: object({ id: integer, content: string, articleId: integer, userId: integer, createdAt: date, updatedAt: date, commenter: ref("Person") }),
+      NewComment: object({ content: { type: "string", maxLength: 2000 }, parentId: { type: ["integer", "null"], description: "The comment you reply to" } }, ["content"]),
+      Notification: object({
+        id: integer,
+        type: { type: "string", enum: ["like", "comment", "reply", "follow"] },
+        commentId: nullableId,
+        isRead: boolean,
+        createdAt: date,
+        actor: ref("Person"),
+        article: { anyOf: [object({ id: integer, title: string }), { type: "null" }] },
+      }),
+      NewReport: object({ type: reportType, id: integer, reason: reportReason }, ["type", "id", "reason"]),
+      ReportAction: object({ action: { type: "string", enum: ["remove", "dismiss"] } }, ["action"]),
+      Report: object({
+        id: integer,
+        type: reportType,
+        targetId: integer,
+        reason: reportReason,
+        status: string,
+        createdAt: date,
+        reporter: ref("Person"),
+        target: { type: ["object", "null"], description: "What was reported, or null when it is gone" },
+      }),
+      Comment: object({ id: integer, content: string, articleId: integer, userId: integer, parentId: nullableId, createdAt: date, updatedAt: date, commenter: ref("Person") }),
       UploadSignature: object({ timestamp: integer, signature: string, apiKey: string, cloudName: string, folder: string }),
     },
   },

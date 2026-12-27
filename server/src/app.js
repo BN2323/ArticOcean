@@ -33,6 +33,8 @@ app.use("/api/article", require("./routes/articles"));
 app.use("/api/tags", require("./routes/tags"));
 app.use("/api/user", require("./routes/users"));
 app.use("/api/follow", require("./routes/follow"));
+app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/report", require("./routes/reports"));
 app.use("/api/cloudinary", require("./routes/cloudinarySignature"));
 app.use("/api", require("./routes/like"));
 app.use("/api", require("./routes/bookmark"));

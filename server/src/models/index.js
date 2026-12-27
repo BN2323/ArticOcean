@@ -9,6 +9,9 @@ const defineComment = require("./comment");
 const defineTag = require("./tag");
 const defineArticleTag = require("./articleTag");
 const defineEmailCode = require("./emailCode");
+const defineBlock = require("./block");
+const defineReport = require("./report");
+const defineNotification = require("./notification");
 
 const sequelize = new Sequelize(database.production);
 
@@ -21,6 +24,9 @@ const Comment = defineComment(sequelize);
 const Tag = defineTag(sequelize);
 const ArticleTag = defineArticleTag(sequelize);
 const EmailCode = defineEmailCode(sequelize);
+const Block = defineBlock(sequelize);
+const Report = defineReport(sequelize);
+const Notification = defineNotification(sequelize);
 
 User.belongsToMany(User, {
   as: "followers",
@@ -74,6 +80,11 @@ Article.belongsToMany(Tag, { through: ArticleTag, as: "tags", foreignKey: "artic
 Tag.belongsToMany(Article, { through: ArticleTag, as: "articles", foreignKey: "tagId", otherKey: "articleId" });
 ArticleTag.belongsTo(Tag, { as: "tag", foreignKey: "tagId" });
 
+Block.belongsTo(User, { as: "blocked", foreignKey: "blockedId" });
+Report.belongsTo(User, { as: "reporter", foreignKey: "reporterId" });
+Notification.belongsTo(User, { as: "actor", foreignKey: "actorId" });
+Notification.belongsTo(Article, { as: "article", foreignKey: "articleId" });
+
 module.exports = {
   sequelize,
   User,
@@ -85,4 +96,7 @@ module.exports = {
   Tag,
   ArticleTag,
   EmailCode,
+  Block,
+  Report,
+  Notification,
 };

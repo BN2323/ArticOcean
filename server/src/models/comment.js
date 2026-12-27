@@ -11,6 +11,7 @@ module.exports = (sequelize) => {
       type: DataTypes.TEXT,
       allowNull: false,
     },
+    parentId: DataTypes.INTEGER,
   });
 
   return Comment;

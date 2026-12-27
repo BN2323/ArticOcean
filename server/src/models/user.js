@@ -49,6 +49,7 @@ module.exports = (sequelize) => {
     website: DataTypes.STRING,
     googleId: DataTypes.STRING,
     emailVerifiedAt: DataTypes.DATE,
+    isAdmin: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     tokenVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   }, {
     hooks: {

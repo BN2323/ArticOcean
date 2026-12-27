@@ -2,6 +2,7 @@ const { Op, fn, col, literal } = require("sequelize");
 const { Article, User, Like, Bookmark, Comment } = require("../models");
 const { tagsPerArticle, hasTag } = require("./articleTags");
 const { followedByUser } = require("./follows");
+const { notBlocked } = require("./blocks");
 const { makeExcerpt, getReadTime } = require("../utils/articleText");
 const { toQuery } = require("../utils/pagination");
 const cursors = require("../utils/cursor");
@@ -70,7 +71,7 @@ const TRENDING = [[literal('(SELECT COUNT(*) FROM "Likes" AS l WHERE l."articleI
 
 const listArticles = async ({ where, viewerId, query }) => {
   const { cursor, limit, sort = "latest" } = query;
-  const all = { [Op.and]: [where, ...filters(query)] };
+  const all = { [Op.and]: [where, notBlocked(viewerId, '"Article"."authorId"'), ...filters(query)] };
 
   // One extra row shows whether there is more to load.
   const [rows, count] = await Promise.all([
@@ -91,7 +92,7 @@ const listArticles = async ({ where, viewerId, query }) => {
 
 const listSavedArticles = async (Model, { where, userId, query }) => {
   const { rows, count } = await Model.findAndCountAll({
-    where: { userId },
+    where: { [Op.and]: [{ userId }, notBlocked(userId, '"article"."authorId"')] },
     include: [{ model: Article, as: "article", required: true, where, include: [AUTHOR] }],
     order: [["createdAt", "DESC"], ["id", "DESC"]],
     ...toQuery(query),

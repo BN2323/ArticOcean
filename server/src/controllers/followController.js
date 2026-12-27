@@ -1,4 +1,6 @@
 const { User } = require("../models");
+const { checkNotBlockedBy } = require("../services/blocks");
+const { notify } = require("../services/notify");
 const HttpError = require("../utils/HttpError");
 
 const findUser = async (id) => {
@@ -10,7 +12,9 @@ const findUser = async (id) => {
 exports.followUser = async (req, res) => {
   const target = await findUser(req.valid.params.id);
   if (target.id === req.user.id) throw new HttpError(400, "You can't follow yourself.");
+  await checkNotBlockedBy(target.id, req.user.id);
   await req.user.addFollowing(target);
+  await notify({ userId: target.id, actorId: req.user.id, type: "follow" });
   res.json({ message: "User followed successfully." });
 };
 

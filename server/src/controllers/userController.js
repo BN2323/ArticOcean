@@ -1,4 +1,5 @@
 const { User, Article, Like, Follow } = require("../models");
+const { hasBlocked } = require("../services/blocks");
 const HttpError = require("../utils/HttpError");
 const { listArticles } = require("../services/articleList");
 const { PUBLISHED, listedWhere } = require("../utils/articleAccess");
@@ -15,12 +16,13 @@ const sendProfile = async (res, userId, viewer) => {
   if (!user) throw new HttpError(404, "User not found");
 
   const where = articlesOf(user.id, viewerId);
-  const [articles, totalLikes, followers, following, followed] = await Promise.all([
+  const [articles, totalLikes, followers, following, followed, isBlocked] = await Promise.all([
     listArticles({ where, viewerId, query: FIRST_PAGE }),
     Like.count({ include: [{ model: Article, as: "article", required: true, where }] }),
     Follow.count({ where: { followingId: user.id } }),
     Follow.count({ where: { followerId: user.id } }),
     viewerId ? Follow.count({ where: { followingId: user.id, followerId: viewerId } }) : 0,
+    viewerId ? hasBlocked(viewerId, user.id) : false,
   ]);
 
   res.json({
@@ -32,6 +34,7 @@ const sendProfile = async (res, userId, viewer) => {
     followers,
     following,
     isFollowed: followed > 0,
+    isBlocked,
     ...(viewer?.id === user.id && { isEmailVerified: Boolean(viewer.emailVerifiedAt) }),
   });
 };
