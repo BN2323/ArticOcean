@@ -18,12 +18,14 @@ services:
       db:
         condition: service_healthy
     environment:
+      NODE_ENV: development
       DB_HOST: db
       DB_NAME: articocean
       DB_USER: articocean
       DB_PASS: ${DB_PASS:-articocean}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to a long random string}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
