@@ -6,7 +6,15 @@
 
 ArticOcean is a place to write, read and talk about articles. We are two developers building it together, from the database to the last button.
 
-[Website](https://articocean.netlify.app) | [API guide](https://api.articocean.bunnaroth.com/api/docs)
+[![Server](https://github.com/BN2323/ArticOcean/actions/workflows/server.yml/badge.svg?branch=main)](https://github.com/BN2323/ArticOcean/actions/workflows/server.yml)
+[![Website](https://github.com/BN2323/ArticOcean/actions/workflows/client.yml/badge.svg?branch=main)](https://github.com/BN2323/ArticOcean/actions/workflows/client.yml)
+
+**[Open the website](https://articocean.bunnaroth.com)** | [Try the API](https://api.articocean.bunnaroth.com/api/docs)
+
+<p align="center">
+  <img src="docs/feed.png" alt="The home feed on a computer" width="66%">
+  <img src="docs/phone.png" alt="The home feed on a phone in dark mode" width="22.4%">
+</p>
 
 ## Why we're building it
 
@@ -29,13 +37,35 @@ We started ArticOcean in July 2025.
 - **React** with likes and comments
 - **Bookmark** articles for later
 - **Choose** who can read each article: everyone, people with the link, or only you
+- **Share** links that show the article's title and picture on social apps
+
+The API can also reset passwords with an emailed code, sign in with Google, send notifications, thread replies, and block or report people. We're adding these to the website now.
+
+<p align="center"><img src="docs/article.png" alt="Reading an article" width="80%"></p>
 
 ## How it's made
 
-| Part | Folder | Built with |
-| --- | --- | --- |
-| Website | [`client/`](client/README.md) | React, Vite, Tailwind CSS |
-| API | [`server/`](server/README.md) | Node.js, Express, PostgreSQL |
+| Part | Folder | Built with | Runs on |
+| --- | --- | --- | --- |
+| Website | [`client/`](client/README.md) | React, Vite, Tailwind CSS, TanStack Query | Vercel |
+| API | [`server/`](server/README.md) | Node.js, Express, Sequelize, Zod | Render, with Docker |
+| Database | [`server/migrations/`](server/migrations) | PostgreSQL | Neon |
+
+```mermaid
+flowchart LR
+  Browser --> Website[Website<br>Vercel]
+  Browser -->|JSON and login token| API[API<br>Render]
+  Browser -->|signed photo upload| Cloudinary
+  Robots[Social app previews] --> Website
+  Website -->|article previews| API
+  API --> DB[(PostgreSQL<br>Neon)]
+  API -->|codes by email| Resend
+  API -->|checks sign in| Google
+```
+
+GitHub checks every push: API tests, database updates on a real PostgreSQL, and the website's lint and build.
+
+The [API README](server/README.md#decisions) explains why we built it this way.
 
 ## Run it on your computer
 

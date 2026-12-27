@@ -2,16 +2,55 @@
 
 REST API for ArticOcean, a website for writing, reading and discussing articles.
 
-**Built with:** Node.js, Express 5, PostgreSQL, Sequelize, JWT, Zod, Cloudinary, Swagger, Docker
+**Built with:** Node.js 24, Express 5, PostgreSQL 17, Sequelize, Zod, JWT, Swagger, Docker
+
+[Try it live](https://api.articocean.bunnaroth.com/api/docs)
 
 ## Features
 
-- Accounts with hashed passwords and token login, limited after 10 failed tries
-- Public, unlisted and private articles, with likes, bookmarks, comments and follows
-- Drafts, tags and search
-- Feeds with infinite scrolling, sorted by latest or trending
-- Checked input, cleaned article HTML and the same error format everywhere
-- Database migrations and automated tests
+- **Accounts:** hashed passwords, token login, Google sign in, email confirmation and password reset with a 6 digit code
+- **Articles:** drafts, tags, search, and public, unlisted or private
+- **Feeds:** latest, trending and following, made for infinite scrolling
+- **Community:** likes, bookmarks, follows, comments with replies, and notifications
+- **Safety:** blocking, reports, an admin role, and limits on repeated tries
+- **Previews:** article links show their title and picture on social apps
+
+## Decisions
+
+| Problem | What we did | Why |
+| --- | --- | --- |
+| A 6 digit code has only a million options | Codes are hashed with a server secret, last 10 minutes and allow 5 tries | Someone who reads the database still can't work out the codes |
+| Guesses sent at the same moment can slip past a limit | The try is counted in the database before the code is compared | The limit holds, and a test covers it |
+| Password reset can reveal who has an account | The answer is the same for every email, and is sent before the email is | Neither the words nor the speed give it away |
+| Someone can sign up with another person's email | When the real owner uses Google, the unconfirmed password stops working | The stranger loses access. This only happens when Google really controls that address |
+| Login tokens can't be taken back | Each user has a token version, checked on every request | A password reset signs out every device |
+| New articles shift page numbers while people scroll | The next page starts after the last article seen, not at a number | Nothing repeats in the latest feed. Trending still uses page numbers |
+| Lists can run one query per article | Likes, tags and follows are loaded for the whole page at once | 2 or 25 articles use the same number of queries. A test checks this |
+| Liking twice at once could count twice | Unique indexes in the database | The rule holds even when the code is wrong |
+| The host checks `/health` every few seconds | It doesn't touch the database | The free database can sleep |
+
+**What we'd improve next:** login tokens are kept in the browser's `localStorage`. An `httpOnly` cookie would be safer against harmful scripts. The request limits are kept in memory, so more than one server would need Redis.
+
+## Database
+
+```mermaid
+erDiagram
+  Users ||--o{ Articles : writes
+  Users ||--o{ Comments : writes
+  Articles ||--o{ Comments : has
+  Comments |o--o{ Comments : "replies to"
+  Articles ||--o{ ArticleTags : has
+  Tags ||--o{ ArticleTags : has
+  Users ||--o{ Likes : gives
+  Articles ||--o{ Likes : gets
+  Users ||--o{ Bookmarks : saves
+  Articles ||--o{ Bookmarks : "saved in"
+  Users ||--o{ Follows : follows
+  Users ||--o{ Blocks : blocks
+  Users ||--o{ Reports : sends
+  Users ||--o{ Notifications : receives
+  Users ||--o{ EmailCodes : "gets by email"
+```
 
 ## Run with Docker
 
