@@ -115,7 +115,7 @@ const Settings = () => {
   };
 
   return (
-    <Column title="Settings">
+    <Column title="Settings" back>
       <LeaveGuard when={hasChanges} />
       <ConfirmEmailNotice />
       <form onSubmit={handleSave} noValidate className="p-5 sm:p-7">

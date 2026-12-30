@@ -7,7 +7,7 @@ import { useTitle } from "@/hooks/use-title";
 const Drafts = () => {
   useTitle("Drafts");
   return (
-    <Column title="Drafts" action={<Button asChild size="sm"><Link to="/write">New article</Link></Button>}>
+    <Column title="Drafts" back action={<Button asChild size="sm"><Link to="/write">New article</Link></Button>}>
       <DraftList />
     </Column>
   );
