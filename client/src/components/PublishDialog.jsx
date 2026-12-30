@@ -4,7 +4,9 @@ import Field from "@/components/Field";
 import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { tagProblem } from "@/lib/draft";
 import { uploadToCloudinary } from "@/utils/cloudinary";
+import { CANT_OPEN, canOpen } from "@/utils/cropImage";
 
 const VISIBILITY = {
   public: "Everyone can find and read it.",
@@ -18,7 +20,12 @@ const PublishDialog = ({ open, onOpenChange, form, change, isPublished, busy, pr
   const [uploading, setUploading] = useState(false);
   const [coverProblem, setCoverProblem] = useState("");
 
+  const badTags = tagProblem(form.tags);
+
+  const finish = () => (badTags ? document.getElementById("tags").focus() : onFinish());
+
   const uploadCover = async (file) => {
+    if (!(await canOpen(file))) return setCoverProblem(CANT_OPEN);
     setUploading(true);
     setCoverProblem("");
     try {
@@ -53,6 +60,7 @@ const PublishDialog = ({ open, onOpenChange, form, change, isPublished, busy, pr
           hint="Up to 5, with commas between them. Tags help people find your article."
           placeholder="ocean, travel"
           value={form.tags}
+          error={badTags}
           onChange={(e) => change({ tags: e.target.value })}
         />
 
@@ -71,7 +79,7 @@ const PublishDialog = ({ open, onOpenChange, form, change, isPublished, busy, pr
         </Field>
 
         <FormError>{problem && `${problem} Your text is safe on this device.`}</FormError>
-        <Button size="lg" className="w-full" onClick={onFinish} disabled={uploading || busy}>
+        <Button size="lg" className="w-full" onClick={finish} disabled={uploading || busy}>
           {isPublished ? (busy ? "Saving..." : "Save changes") : busy ? "Publishing..." : "Publish"}
         </Button>
       </DialogContent>
