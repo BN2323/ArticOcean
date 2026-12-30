@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import AuthLayout from "@/components/AuthLayout";
 import CodeInput from "@/components/CodeInput";
 import Field from "@/components/Field";
+import AuthField from "@/components/AuthField";
 import FormError from "@/components/FormError";
 import PasswordInput from "@/components/PasswordInput";
 import ResendCode from "@/components/ResendCode";
@@ -22,7 +23,7 @@ const ResetPassword = () => {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(""); // "saving" or "sending"
-  const { formError, fieldError, setFieldError, showError, clearError, checkAll, checkOne } = useFormError(["code", "password"]);
+  const { formError, fieldError, setFieldError, showError, clearError, checkAll, checkSoon, checkOne } = useFormError(["code", "password"]);
   useTitle("Choose a new password");
 
   if (!sent) return <Navigate to="/forgot-password" replace />;
@@ -79,19 +80,21 @@ const ResetPassword = () => {
               setCode(next);
               setFieldError("code", "");
             }}
+            onBlur={(e) => checkOne(CODE, e.target.value)}
             autoFocus
             required
           />
           <ResendCode sent={sent} onSend={sendAgain} busy={busy === "sending"} />
         </div>
-        <Field
+        <AuthField
           as={PasswordInput}
           {...PASSWORD}
           value={password}
           error={fieldError("password")}
+          hintDone={password.length >= PASSWORD.minLength}
           onChange={(e) => {
             setPassword(e.target.value);
-            setFieldError("password", "");
+            checkSoon(PASSWORD, e.target.value);
           }}
           onBlur={(e) => checkOne(PASSWORD, e.target.value)}
           required

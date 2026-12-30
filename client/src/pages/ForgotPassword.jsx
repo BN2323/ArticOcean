@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "@/components/AuthLayout";
-import Field from "@/components/Field";
+import AuthField from "@/components/AuthField";
 import FormError from "@/components/FormError";
 import SubmitButton from "@/components/SubmitButton";
 import { useFormError } from "@/hooks/use-form-error";
@@ -14,7 +14,7 @@ const EMAIL = { id: "email", label: "Email", type: "email", autoComplete: "email
 const ForgotPassword = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState(useLocation().state?.email ?? ""); // typed on the sign in page
-  const { formError, fieldError, showError, clearError, checkAll } = useFormError(["email"]);
+  const { formError, fieldError, showError, clearError, checkAll, checkSoon, checkOne } = useFormError(["email"]);
   const [sending, setSending] = useState(false);
   useTitle("Forgot password");
 
@@ -36,18 +36,20 @@ const ForgotPassword = () => {
   return (
     <AuthLayout
       title="Forgot password"
+      intro="We'll email you a code to choose a new password."
       footer={<>Remembered it? <Link to="/signin" state={{ email }} className="font-semibold text-link underline underline-offset-4">Sign in</Link></>}
     >
-      <form onSubmit={send} noValidate className="mt-4 space-y-5">
-        <p className="text-center text-muted-foreground">We'll email you a code to choose a new password.</p>
-        <Field
+      <form onSubmit={send} noValidate className="mt-6 space-y-5">
+        <AuthField
           {...EMAIL}
           value={email}
           error={fieldError("email")}
           onChange={(e) => {
             setEmail(e.target.value);
             clearError();
+            checkSoon(EMAIL, e.target.value);
           }}
+          onBlur={(e) => checkOne(EMAIL, e.target.value)}
           required
         />
         <FormError>{formError}</FormError>

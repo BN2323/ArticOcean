@@ -3,6 +3,9 @@ import FormError from "@/components/FormError";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { errorText } from "@/lib/api";
+import { charsLeft } from "@/lib/validate";
+
+const MAX = 2000;
 
 // For a new comment or a reply. onPost does the saving; the text stays if that fails.
 const CommentForm = ({ label, placeholder, autoFocus, onPost, onCancel }) => {
@@ -31,7 +34,7 @@ const CommentForm = ({ label, placeholder, autoFocus, onPost, onCancel }) => {
           aria-label={label}
           placeholder={placeholder}
           rows={text ? 3 : 1}
-          maxLength={2000}
+          maxLength={MAX}
           autoFocus={autoFocus}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -40,6 +43,7 @@ const CommentForm = ({ label, placeholder, autoFocus, onPost, onCancel }) => {
         {onCancel && <Button type="button" variant="ghost" size="sm" disabled={posting} onClick={onCancel}>Cancel</Button>}
         <Button type="submit" variant="outline" size="sm" disabled={posting || !text.trim()}>{posting ? "Posting..." : "Post"}</Button>
       </div>
+      <p className="text-sm text-muted-foreground empty:hidden">{charsLeft(text, MAX)}</p>
       <FormError>{problem}</FormError>
     </form>
   );

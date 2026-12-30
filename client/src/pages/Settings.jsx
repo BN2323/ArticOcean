@@ -14,13 +14,23 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormError } from "@/hooks/use-form-error";
+import { useUsernameCheck } from "@/hooks/use-username-check";
 import { useToast } from "@/hooks/use-toast";
 import { useTitle } from "@/hooks/use-title";
 import { api, errorText } from "@/lib/api";
 import { updateSessionUser, useSession } from "@/lib/session";
+import { charsLeft } from "@/lib/validate";
 import { uploadToCloudinary } from "@/utils/cloudinary";
 
 const FIELDS = ["name", "username", "bio", "avatar", "location", "website"];
+
+// The ones that can be filled in wrong. The rest accept any text.
+const CHECKED = [
+  { id: "name", label: "Name" },
+  { id: "username", label: "Username", minLength: 3 },
+  { id: "website", label: "Website", type: "website", optional: true },
+];
+const BIO_MAX = 2000;
 
 // The API sends null for empty fields, but inputs need text.
 const toForm = (user) => Object.fromEntries(FIELDS.map((field) => [field, user[field] || ""]));
@@ -34,8 +44,9 @@ const Settings = () => {
   const [profile, setProfile] = useState(toForm({}));
   const [saved, setSaved] = useState(null); // what the server has, or null before it loads
   const [saving, setSaving] = useState(false);
-  const { formError, fieldError, setFieldError, showError, showMessage, clearError } = useFormError(FIELDS);
+  const { formError, fieldError, showError, showMessage, clearError, checkAll, checkSoon, checkOne } = useFormError(FIELDS);
   const [avatarFile, setAvatarFile] = useState(null);
+  const username = useUsernameCheck(profile.username, saved?.username);
   const hasChanges = Boolean(saved) && (Boolean(avatarFile) || FIELDS.some((field) => profile[field] !== saved[field]));
 
   useEffect(() => {
@@ -54,10 +65,13 @@ const Settings = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once
   }, []);
 
-  const handleChange = (e) => {
-    setProfile({ ...profile, [e.target.id]: e.target.value });
-    setFieldError(e.target.id, "");
+  const handleChange = ({ target: { id, value } }) => {
+    setProfile((old) => ({ ...old, [id]: value }));
+    const field = CHECKED.find((one) => one.id === id);
+    if (field) checkSoon(field, value);
   };
+
+  const handleBlur = ({ target: { id, value } }) => checkOne(CHECKED.find((field) => field.id === id), value);
 
   // Returns null when the upload fails, so the rest of the profile can still be saved.
   const uploadPicture = async () => {
@@ -72,6 +86,7 @@ const Settings = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!checkAll(CHECKED, profile, { username: username.problem })) return; // before uploading the picture
     setSaving(true);
     clearError();
 
@@ -92,6 +107,7 @@ const Settings = () => {
         toast({ description: "Changes saved" });
       }
     } catch (err) {
+      if (err.response?.data?.message === "Username already taken") username.markTaken();
       showError(err, "Your changes weren't saved.");
     } finally {
       setSaving(false);
@@ -102,28 +118,40 @@ const Settings = () => {
     <Column title="Settings">
       <LeaveGuard when={hasChanges} />
       <ConfirmEmailNotice />
-      <form onSubmit={handleSave} className="p-5 sm:p-7">
+      <form onSubmit={handleSave} noValidate className="p-5 sm:p-7">
         <fieldset disabled={!saved || saving} className="space-y-6">
           <legend className="mb-5 text-lg font-bold">Profile</legend>
           <AvatarPicker user={{ ...profile, id: me?.id }} file={avatarFile} onPick={setAvatarFile} onRemove={() => setProfile({ ...profile, avatar: "" })} />
-          <Field id="name" error={fieldError("name")} label="Name" value={profile.name} onChange={handleChange} maxLength={255} required />
-          <Field id="username" error={fieldError("username")} label="Username" value={profile.username} onChange={handleChange} minLength={3} maxLength={20} required />
+          <Field id="name" error={fieldError("name")} label="Name" value={profile.name} onChange={handleChange} onBlur={handleBlur} maxLength={255} required />
+          <Field
+            id="username"
+            error={username.problem || fieldError("username")}
+            label="Username"
+            hint={username.hint || "3 to 20 characters"}
+            hintDone={username.isFree}
+            hintLive
+            value={profile.username}
+            onChange={handleChange}
+            onBlur={handleBlur}
+            maxLength={20}
+            required
+          />
           <Field
             as={Textarea}
             id="bio"
             error={fieldError("bio")}
             label="Bio"
-            hint="Shown on your profile and under your articles"
+            hint={charsLeft(profile.bio, BIO_MAX) || "Shown on your profile and under your articles"}
             rows={4}
             value={profile.bio}
             onChange={handleChange}
-            maxLength={2000}
+            maxLength={BIO_MAX}
             className="text-base md:text-sm"
           />
           <Field id="location" error={fieldError("location")} label="Location" value={profile.location} onChange={handleChange} maxLength={255} />
-          <Field id="website" error={fieldError("website")} label="Website" value={profile.website} onChange={handleChange} maxLength={255} placeholder="example.com" />
+          <Field id="website" error={fieldError("website")} label="Website" value={profile.website} onChange={handleChange} onBlur={handleBlur} maxLength={255} placeholder="example.com" />
           <FormError>{formError}</FormError>
-          <Button type="submit">{saving ? "Saving..." : "Save changes"}</Button>
+          <Button type="submit" onMouseDown={(e) => e.preventDefault()}>{saving ? "Saving..." : "Save changes"}</Button>
         </fieldset>
       </form>
 

@@ -24,7 +24,18 @@ export const toForm = (article) => ({
   tags: article?.tags?.join(", ") ?? "",
 });
 
-export const toRequest = (form) => ({ ...form, tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean) });
+const readTags = (text) => text.split(",").map((tag) => tag.replace(/^\s*#+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+
+// What is wrong with the tags, or "" when they're fine. Limits match the API's rules.
+export const tagProblem = (text) => {
+  const tags = new Set(readTags(text).map((tag) => tag.normalize("NFC").toLowerCase()));
+  const long = [...tags].find((tag) => tag.length > 30);
+  if (long) return `"${long.slice(0, 20)}..." is too long. A tag can have at most 30 characters.`;
+  return tags.size > 5 ? `Use at most 5 tags. You have ${tags.size}.` : "";
+};
+
+// Tags with a problem are left out, so they never stop the writing itself from being saved.
+export const toRequest = (form) => ({ ...form, tags: tagProblem(form.tags) ? undefined : readTags(form.tags) });
 
 // A copy on this device, kept only while there is something the server doesn't have.
 export const backup = {

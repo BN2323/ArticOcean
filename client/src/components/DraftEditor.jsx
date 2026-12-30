@@ -12,6 +12,9 @@ import { useDraft } from "@/hooks/use-draft";
 import { useTitle } from "@/hooks/use-title";
 import { useToast } from "@/hooks/use-toast";
 import { countWords, whatIsMissing } from "@/lib/draft";
+import { charsLeft } from "@/lib/validate";
+
+const TITLE_MAX = 255;
 
 const statusText = ({ status, isPublished, isNew }) =>
   ({
@@ -85,12 +88,13 @@ const DraftEditor = ({ article, backupPrefix, onCreated }) => {
             aria-label="Title"
             placeholder="Title"
             rows={2}
-            maxLength={255}
+            maxLength={TITLE_MAX}
             autoFocus={!article}
             value={form.title}
             onChange={(e) => change({ title: e.target.value.replace(/\n/g, " ") })}
             className="min-h-0 resize-none rounded-none border-0 bg-transparent p-0 text-2xl font-bold leading-tight tracking-tight focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-3xl sm:leading-tight"
           />
+          <p className="mt-1 text-sm text-muted-foreground empty:hidden">{charsLeft(form.title, TITLE_MAX)}</p>
           <ArticleEditor value={form.content} onChange={(content, byUser) => change({ content }, byUser)} />
         </Panel>
       )}
