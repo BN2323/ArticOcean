@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import AvatarPicker from "@/components/AvatarPicker";
 import Column from "@/components/Column";
+import ConfirmEmailNotice from "@/components/ConfirmEmailNotice";
 import Field from "@/components/Field";
 import FormError from "@/components/FormError";
 import LeaveGuard from "@/components/LeaveGuard";
@@ -31,7 +32,7 @@ const Settings = () => {
   const [profile, setProfile] = useState(toForm({}));
   const [saved, setSaved] = useState(null); // what the server has, or null before it loads
   const [saving, setSaving] = useState(false);
-  const { formError, fieldError, showError, showMessage, clearError } = useFormError(FIELDS);
+  const { formError, fieldError, setFieldError, showError, showMessage, clearError } = useFormError(FIELDS);
   const [avatarFile, setAvatarFile] = useState(null);
   const hasChanges = Boolean(saved) && (Boolean(avatarFile) || FIELDS.some((field) => profile[field] !== saved[field]));
 
@@ -41,6 +42,7 @@ const Settings = () => {
         const res = await api.get("/user");
         setProfile(toForm(res.data));
         setSaved(toForm(res.data));
+        updateSessionUser({ isEmailVerified: res.data.isEmailVerified });
       } catch (err) {
         showMessage(`Your profile didn't load. ${errorText(err)}`);
       }
@@ -52,7 +54,7 @@ const Settings = () => {
 
   const handleChange = (e) => {
     setProfile({ ...profile, [e.target.id]: e.target.value });
-    if (fieldError(e.target.id)) clearError();
+    setFieldError(e.target.id, "");
   };
 
   // Returns null when the upload fails, so the rest of the profile can still be saved.
@@ -97,6 +99,7 @@ const Settings = () => {
   return (
     <Column title="Settings">
       <LeaveGuard when={hasChanges} />
+      <ConfirmEmailNotice />
       <form onSubmit={handleSave} className="p-5 sm:p-7">
         <fieldset disabled={!saved || saving} className="space-y-6">
           <legend className="mb-5 text-lg font-bold">Profile</legend>

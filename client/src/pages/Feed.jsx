@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import ArticleList from "@/components/ArticleList";
 import Column from "@/components/Column";
+import ConfirmEmailNotice from "@/components/ConfirmEmailNotice";
 import SignInButton from "@/components/SignInButton";
 import StateMessage from "@/components/StateMessage";
 import UserAvatar from "@/components/UserAvatar";
@@ -15,7 +16,6 @@ const VIEWS = ["latest", "trending", "following"];
 const Composer = ({ user }) => (
   <Link
     to="/write"
-    aria-label="Write something"
     className="flex items-center gap-3 border-b px-4 py-4 focus-visible:bg-accent focus-visible:outline-none sm:px-6"
   >
     <UserAvatar user={user} className="h-10 w-10" />
@@ -62,6 +62,7 @@ const Feed = () => {
 
   return (
     <Column title="Home" home>
+      <ConfirmEmailNotice canClose />
       {isSignedIn ? <Composer user={user} /> : <Welcome />}
       <Tabs value={view} onValueChange={showView}>
         <TabsList aria-label="Choose which articles to show">

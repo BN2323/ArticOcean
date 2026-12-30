@@ -25,6 +25,9 @@ import Settings from "./pages/Settings";
 import Bookmarks from "./pages/Bookmarks";
 import SignIn from "./pages/SignIn";
 import SignUp from "./pages/SignUp";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import VerifyEmail from "./pages/VerifyEmail";
 import NotFound from "./pages/NotFound";
 
 // Shared layout wrapper for main app
@@ -71,6 +74,8 @@ const router = createBrowserRouter(
       <Route element={<SignedOutOnly />}>
         <Route path="/signin" element={<SignIn />} />
         <Route path="/signup" element={<SignUp />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
       </Route>
 
       <Route path="/" element={<MainLayout />}>
@@ -82,6 +87,7 @@ const router = createBrowserRouter(
           <Route path="write/:id?" element={<Suspense fallback={<p role="status" className="py-20 text-center text-muted-foreground">Opening the editor...</p>}><Write /></Suspense>} />
           <Route path="drafts" element={<Drafts />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="verify-email" element={<VerifyEmail />} />
           <Route path="bookmarks" element={<Bookmarks />} />
           <Route path="profile" element={<Profile />} />
         </Route>

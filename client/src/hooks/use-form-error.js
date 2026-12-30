@@ -1,30 +1,49 @@
 import { useEffect, useState } from "react";
 import { errorText } from "@/lib/api";
+import { checkField } from "@/lib/validate";
 
 // The API's messages name the field they are about, such as "Username already taken".
-const findField = (error, fields) => {
+const findField = (error, ids) => {
   const { status, data } = error.response ?? {};
   if (status !== 400 && status !== 409) return undefined;
-  return fields.find((field) => new RegExp(`\\b${field}\\b`, "i").test(data?.message));
+  return ids.find((id) => new RegExp(`\\b${id}\\b`, "i").test(data?.message));
 };
 
-// Shows a failed save next to the field that caused it and moves focus there.
+// Keeps each error next to the field that caused it, and moves focus there after a failed save.
 // When no field is to blame, the message goes in formError.
-export const useFormError = (fields) => {
-  const [error, setError] = useState(null);
+export const useFormError = (ids) => {
+  const [errors, setErrors] = useState({}); // by field id, plus "form"
+  const [focus, setFocus] = useState(null); // a new object each time, so the same field can get focus again
 
   useEffect(() => {
-    if (error?.field) document.getElementById(error.field)?.focus();
-  }, [error]);
+    if (focus) document.getElementById(focus.id)?.focus();
+  }, [focus]);
+
+  const setFieldError = (id, text) => setErrors((old) => ({ ...old, [id]: text }));
 
   return {
-    formError: error && !error.field ? error.text : "",
-    fieldError: (field) => (error?.field === field ? error.text : undefined),
+    formError: errors.form ?? "",
+    fieldError: (id) => errors[id] || undefined,
+    setFieldError,
+    showMessage: (text) => setErrors({ form: text }),
+    clearError: () => setErrors({}),
+
     showError: (err, intro = "") => {
-      const field = findField(err, fields);
-      setError({ field, text: field ? errorText(err) : `${intro} ${errorText(err)}`.trim() });
+      const id = findField(err, ids);
+      setErrors({ [id ?? "form"]: id ? errorText(err) : `${intro} ${errorText(err)}`.trim() });
+      if (id) setFocus({ id });
     },
-    showMessage: (text) => setError({ text }),
-    clearError: () => setError(null),
+
+    // Checks every field before sending. Returns false and goes to the first problem if there is one.
+    checkAll: (fields, values) => {
+      const found = Object.fromEntries(fields.map((field) => [field.id, checkField(field, values[field.id])]));
+      setErrors(found);
+      const first = fields.find((field) => found[field.id]);
+      if (first) setFocus({ id: first.id });
+      return !first;
+    },
+
+    // For leaving a field. An empty one isn't a mistake yet.
+    checkOne: (field, value) => value && setFieldError(field.id, checkField(field, value)),
   };
 };

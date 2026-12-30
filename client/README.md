@@ -33,6 +33,8 @@ VITE_API_BASE_URL=https://api.articocean.bunnaroth.com/api
 
 That address is the live API, so anything you publish there is real.
 
+Google sign in works without any setup. To use your own Google project, set `VITE_GOOGLE_CLIENT_ID`.
+
 ## Commands
 
 | Command | What it does |
