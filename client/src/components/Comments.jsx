@@ -63,7 +63,7 @@ const Comments = ({ article, autoFocus = false, className }) => {
             <div className="flex items-end gap-2">
               <Textarea
                 aria-label="Add a comment"
-                placeholder={`Reply to ${article.author.name}`}
+                placeholder={me?.id === article.author.id ? "Add a comment" : `Reply to ${article.author.name}`}
                 rows={text ? 3 : 1}
                 maxLength={2000}
                 autoFocus={autoFocus}

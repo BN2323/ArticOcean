@@ -5,7 +5,8 @@ import UserAvatar from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 
 // Tap the picture to change it. Shows the choice before it is uploaded; pass the file up with onPick.
-const AvatarPicker = ({ user, file, onPick, label = "Profile picture" }) => {
+// Pass onRemove to let people go back to having no picture.
+const AvatarPicker = ({ user, file, onPick, onRemove, label = "Profile picture" }) => {
   const [preview, setPreview] = useState(null);
 
   useEffect(() => {
@@ -29,6 +30,7 @@ const AvatarPicker = ({ user, file, onPick, label = "Profile picture" }) => {
       </label>
       <p aria-hidden="true" className="text-sm text-muted-foreground">{label}</p>
       {file && <Button type="button" variant="outline" size="sm" onClick={() => onPick(null)}>Undo new picture</Button>}
+      {!file && user?.avatar && onRemove && <Button type="button" variant="outline" size="sm" onClick={onRemove}>Remove picture</Button>}
     </div>
   );
 };

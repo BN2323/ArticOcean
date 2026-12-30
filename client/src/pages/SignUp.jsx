@@ -6,9 +6,10 @@ import FormError from "@/components/FormError";
 import AvatarPicker from "@/components/AvatarPicker";
 import PasswordInput from "@/components/PasswordInput";
 import { Button } from "@/components/ui/button";
+import { useFormError } from "@/hooks/use-form-error";
 import { useToast } from "@/hooks/use-toast";
 import { useTitle } from "@/hooks/use-title";
-import { api, errorText } from "@/lib/api";
+import { api } from "@/lib/api";
 import { saveSession, updateSessionUser } from "@/lib/session";
 import { uploadToCloudinary } from "@/utils/cloudinary";
 
@@ -20,6 +21,8 @@ const FIELDS = [
   { id: "password", as: PasswordInput, label: "Password", hint: "At least 8 characters", autoComplete: "new-password", minLength: 8 },
 ];
 
+const FIELD_IDS = FIELDS.map((field) => field.id);
+
 const SignUp = () => {
   const navigate = useNavigate();
   const from = useLocation().state?.from || "/"; // the page they were on
@@ -27,7 +30,7 @@ const SignUp = () => {
   const { toast } = useToast();
   const [formData, setFormData] = useState({ name: "", email: "", password: "", username: "" });
   const [avatarFile, setAvatarFile] = useState(null);
-  const [error, setError] = useState("");
+  const { formError, fieldError, showError, clearError } = useFormError(FIELD_IDS);
   const [loading, setLoading] = useState(false);
 
   // Uploading needs a login, so this runs after the account exists.
@@ -39,7 +42,7 @@ const SignUp = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
+    clearError();
     setLoading(true);
     try {
       const { name, email, password, username } = formData;
@@ -57,7 +60,7 @@ const SignUp = () => {
     } catch (err) {
       // The full error holds the password, so log only its message.
       console.error("Register failed:", err.message);
-      setError(errorText(err));
+      showError(err);
       setLoading(false);
     }
   };
@@ -74,11 +77,15 @@ const SignUp = () => {
             key={field.id}
             {...field}
             value={formData[field.id]}
-            onChange={(e) => setFormData({ ...formData, [field.id]: e.target.value })}
+            error={fieldError(field.id)}
+            onChange={(e) => {
+              setFormData({ ...formData, [field.id]: e.target.value });
+              if (fieldError(field.id)) clearError();
+            }}
             required
           />
         ))}
-        <FormError>{error}</FormError>
+        <FormError>{formError}</FormError>
         <Button type="submit" size="lg" className="w-full" disabled={loading}>
           {loading ? "Creating account..." : "Create account"}
         </Button>

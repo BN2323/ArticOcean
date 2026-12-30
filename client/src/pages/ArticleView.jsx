@@ -111,6 +111,12 @@ const ArticleView = () => {
           </ul>
         )}
         <ArticleActions article={article} className="mt-3" />
+        {author.bio && (
+          <section aria-labelledby="about-writer" className="mb-3 mt-4 rounded-xl bg-canvas p-4">
+            <h2 id="about-writer" className="text-base">About {author.name}</h2>
+            <p className="mt-1 line-clamp-4 whitespace-pre-line break-words text-muted-foreground">{author.bio}</p>
+          </section>
+        )}
       </article>
 
       <section id="comments" aria-label="Comments" className="scroll-mt-4 border-t px-4 py-5 sm:px-8">

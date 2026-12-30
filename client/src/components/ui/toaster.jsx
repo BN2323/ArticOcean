@@ -1,29 +1,53 @@
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Toast,
-  ToastClose,
-  ToastDescription,
-  ToastProvider,
-  ToastTitle,
-  ToastViewport,
-} from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 
-export function Toaster() {
-  const { toasts } = useToast();
+const SHOW_FOR = 5000;
+
+const Message = ({ description, variant, onClose }) => {
+  const [paused, setPaused] = useState(false); // being read or pointed at
+
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(onClose, SHOW_FOR);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onClose is new on every draw, which would restart the timer
+  }, [paused]);
 
   return (
-    <ToastProvider>
-      {toasts.map(({ id, title, description, action, ...props }) => (
-        <Toast key={id} {...props}>
-          <div className="grid gap-1">
-            {title && <ToastTitle>{title}</ToastTitle>}
-            {description && <ToastDescription>{description}</ToastDescription>}
-          </div>
-          {action}
-          <ToastClose />
-        </Toast>
-      ))}
-      <ToastViewport />
-    </ToastProvider>
+    <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className={cn(
+        "pointer-events-auto flex items-center justify-between gap-2 rounded-xl border py-1 pl-5 pr-1 text-sm shadow-lg animate-in slide-in-from-top-full motion-reduce:animate-none",
+        variant === "destructive" ? "border-destructive bg-destructive text-destructive-foreground" : "bg-background text-foreground"
+      )}
+    >
+      <p className="py-2">{description}</p>
+      <button
+        type="button"
+        aria-label="Close message"
+        onClick={onClose}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+      >
+        <X aria-hidden="true" className="h-4 w-4" />
+      </button>
+    </div>
   );
-}
+};
+
+// Short messages at the top centre, away from the buttons people press next.
+// The box is always on the page, because screen readers only announce changes inside one they know.
+export const Toaster = () => {
+  const { toasts, dismiss } = useToast();
+  return (
+    <div role="status" className="pointer-events-none fixed left-1/2 top-0 z-[100] w-full max-w-[420px] -translate-x-1/2 p-3">
+      {toasts.filter((toast) => toast.open).map(({ id, description, variant }) => (
+        <Message key={id} description={description} variant={variant} onClose={() => dismiss(id)} />
+      ))}
+    </div>
+  );
+};

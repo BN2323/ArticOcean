@@ -7,7 +7,7 @@ const CoverPicker = ({ image, uploading, onPick, onRemove }) => (
     <ImageInput id="cover" label={image ? "Change cover image" : "Add a cover image"} disabled={uploading} onPick={onPick} />
     <label
       htmlFor="cover"
-      className="flex aspect-[16/8] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-dashed border-input bg-canvas text-muted-foreground hover:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
+      className="flex aspect-[16/10] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-dashed border-input bg-canvas text-muted-foreground hover:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background"
     >
       {uploading ? (
         <span role="status">Uploading...</span>
