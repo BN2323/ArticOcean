@@ -10,6 +10,7 @@ const REASONS = {
   bookmarks: ["Sign in to see your bookmarks", "Bookmark any article and find it here later."],
   settings: ["Sign in to change your settings"],
   "verify-email": ["Sign in to confirm your email"],
+  notifications: ["Sign in to see your notifications"],
   profile: ["Sign in to see your profile"],
 };
 

@@ -6,7 +6,9 @@ import ArticleActions from "@/components/ArticleActions";
 import ArticleMenu from "@/components/ArticleMenu";
 import Column from "@/components/Column";
 import Comments from "@/components/Comments";
+import FollowButton from "@/components/FollowButton";
 import MoreFromWriter from "@/components/MoreFromWriter";
+import ReportMenu from "@/components/ReportMenu";
 import StateMessage from "@/components/StateMessage";
 import TagLink from "@/components/TagLink";
 import TimeAgo from "@/components/TimeAgo";
@@ -95,7 +97,10 @@ const ArticleView = () => {
           {isMine ? (
             <ArticleMenu id={article.id} onDelete={removeArticle} />
           ) : (
-            <Button asChild variant="outline" size="sm"><Link to={profile}>View profile</Link></Button>
+            <>
+              <FollowButton person={author} className="h-11" />
+              <ReportMenu type="article" id={article.id} label="Article options" className="-ml-2 -mr-2" />
+            </>
           )}
         </div>
 

@@ -27,6 +27,8 @@ import SignIn from "./pages/SignIn";
 import SignUp from "./pages/SignUp";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import BlockedPeople from "./pages/BlockedPeople";
+import Notifications from "./pages/Notifications";
 import VerifyEmail from "./pages/VerifyEmail";
 import NotFound from "./pages/NotFound";
 
@@ -87,6 +89,8 @@ const router = createBrowserRouter(
           <Route path="write/:id?" element={<Suspense fallback={<p role="status" className="py-20 text-center text-muted-foreground">Opening the editor...</p>}><Write /></Suspense>} />
           <Route path="drafts" element={<Drafts />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="settings/blocked" element={<BlockedPeople />} />
+          <Route path="notifications" element={<Notifications />} />
           <Route path="verify-email" element={<VerifyEmail />} />
           <Route path="bookmarks" element={<Bookmarks />} />
           <Route path="profile" element={<Profile />} />

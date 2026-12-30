@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
+import { ChevronRight } from "lucide-react";
 import AvatarPicker from "@/components/AvatarPicker";
 import Column from "@/components/Column";
 import ConfirmEmailNotice from "@/components/ConfirmEmailNotice";
@@ -137,6 +139,10 @@ const Settings = () => {
         </div>
         <p className="mt-1 text-sm text-muted-foreground">Changes this device only.</p>
       </section>
+
+      <Link to="/settings/blocked" className="flex min-h-14 items-center justify-between border-t px-5 py-4 font-bold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-7">
+        Blocked people <ChevronRight aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+      </Link>
     </Column>
   );
 };

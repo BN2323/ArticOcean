@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
-import { Bookmark, Home, Menu, Plus, Search, User } from "lucide-react";
+import { Bell, Bookmark, Home, Menu, Plus, Search, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -10,6 +10,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import MenuContent from "@/components/MenuContent";
 import SignInButton from "@/components/SignInButton";
+import { useUnreadCount } from "@/lib/notifications";
 import { clearSession, useSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,8 @@ const ITEMS = [
   { to: "/profile", end: true, icon: User, label: "Profile" },
 ];
 
+const navButton = "flex h-12 w-14 items-center justify-center rounded-xl hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 const NavItem = ({ to, end, icon: Icon, label, raised }) => (
   <NavLink
     to={to}
@@ -37,7 +40,7 @@ const NavItem = ({ to, end, icon: Icon, label, raised }) => (
     aria-label={label}
     className={({ isActive }) =>
       cn(
-        "flex h-12 w-14 items-center justify-center rounded-xl hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        navButton,
         raised && "bg-accent",
         isActive ? "text-foreground [&_svg]:stroke-[2.75]" : "text-muted-foreground"
       )
@@ -46,6 +49,28 @@ const NavItem = ({ to, end, icon: Icon, label, raised }) => (
     <Icon aria-hidden="true" className="h-6 w-6" />
   </NavLink>
 );
+
+// Notifications, with how many are new. For signed-in people.
+export const BellLink = ({ className }) => {
+  const { isSignedIn } = useSession();
+  const unread = useUnreadCount();
+  const count = unread > 9 ? "9+" : unread;
+  if (!isSignedIn) return null;
+  return (
+    <NavLink
+      to="/notifications"
+      aria-label={unread ? `Notifications, ${count} new` : "Notifications"}
+      className={({ isActive }) => cn(navButton, "relative", isActive ? "text-foreground [&_svg]:stroke-[2.75]" : "text-muted-foreground", className)}
+    >
+      <Bell aria-hidden="true" className="h-6 w-6" />
+      {unread > 0 && (
+        <span aria-hidden="true" className="absolute left-1/2 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C93A54] px-1 text-xs font-bold tabular-nums text-white">
+          {count}
+        </span>
+      )}
+    </NavLink>
+  );
+};
 
 export const MoreMenu = ({ className, ...content }) => {
   const navigate = useNavigate();
@@ -98,6 +123,12 @@ export const SideNav = () => {
               <TooltipContent side="right">{item.label}</TooltipContent>
             </Tooltip>
           ))}
+          {isSignedIn && (
+            <Tooltip delayDuration={200}>
+              <TooltipTrigger asChild><div><BellLink /></div></TooltipTrigger>
+              <TooltipContent side="right">Notifications</TooltipContent>
+            </Tooltip>
+          )}
         </nav>
         <MoreMenu side="top" align="start" />
       </div>

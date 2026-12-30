@@ -20,9 +20,8 @@ const Profile = () => {
   const [params, setParams] = useSearchParams();
   const view = params.get("view") === "drafts" ? "drafts" : "articles";
 
-  const queryKey = ["profile", String(id), me?.id];
   const { data: user, error } = useQuery({
-    queryKey,
+    queryKey: ["profile", String(id), me?.id],
     queryFn: async () => (await api.get(`/user/${id}`)).data,
     retry: 1,
   });
@@ -74,7 +73,7 @@ const Profile = () => {
 
   return (
     <Column title="Profile" back={!isMe}>
-      <ProfileHeader user={user} isMe={isMe} queryKey={queryKey} />
+      <ProfileHeader user={user} isMe={isMe} />
 
       {isMe ? (
         <Tabs value={view} onValueChange={(next) => setParams(next === "drafts" ? { view: next } : {}, { replace: true })}>
@@ -84,6 +83,10 @@ const Profile = () => {
           </TabsList>
           <TabsContent value={view} className="mt-0">{view === "drafts" ? <DraftList /> : articles}</TabsContent>
         </Tabs>
+      ) : user.isBlocked ? (
+        <div className="border-t">
+          <StateMessage title={`You blocked ${user.name}`}>Unblock them to see their articles here.</StateMessage>
+        </div>
       ) : (
         <>
           <h2 className="border-y px-4 py-3.5 text-center text-[0.9375rem] tracking-normal sm:px-6">

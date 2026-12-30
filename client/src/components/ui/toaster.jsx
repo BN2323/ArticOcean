@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 const SHOW_FOR = 5000;
 
-const Message = ({ description, variant, onClose }) => {
+const Message = ({ description, variant, action, onClose }) => {
   const [paused, setPaused] = useState(false); // being read or pointed at
 
   useEffect(() => {
@@ -26,7 +27,19 @@ const Message = ({ description, variant, onClose }) => {
         variant === "destructive" ? "border-destructive bg-destructive text-destructive-foreground" : "bg-background text-foreground"
       )}
     >
-      <p className="py-2">{description}</p>
+      <p className="flex-1 py-2">{description}</p>
+      {action && (
+        <Button
+          variant="outline"
+          className="h-11"
+          onClick={() => {
+            action.onClick();
+            onClose();
+          }}
+        >
+          {action.label}
+        </Button>
+      )}
       <button
         type="button"
         aria-label="Close message"
@@ -45,8 +58,8 @@ export const Toaster = () => {
   const { toasts, dismiss } = useToast();
   return (
     <div role="status" className="pointer-events-none fixed left-1/2 top-0 z-[100] w-full max-w-[420px] -translate-x-1/2 p-3">
-      {toasts.filter((toast) => toast.open).map(({ id, description, variant }) => (
-        <Message key={id} description={description} variant={variant} onClose={() => dismiss(id)} />
+      {toasts.filter((toast) => toast.open).map(({ id, description, variant, action }) => (
+        <Message key={id} description={description} variant={variant} action={action} onClose={() => dismiss(id)} />
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Mark, MoreMenu } from "@/components/AppNav";
+import { BellLink, Mark, MoreMenu } from "@/components/AppNav";
 import BackButton from "@/components/BackButton";
 import Panel from "@/components/Panel";
 import SignInButton from "@/components/SignInButton";
@@ -23,6 +23,7 @@ const Column = ({ title, back = false, home = false, action, children }) => {
         </div>
         <div className="flex items-center justify-end">
           {action}
+          <BellLink className="w-11 md:hidden" />
           <MoreMenu align="end" className="w-12 md:hidden" />
         </div>
       </div>
