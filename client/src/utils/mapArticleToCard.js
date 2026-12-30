@@ -7,6 +7,7 @@ const mapArticleToCard = (a) => ({
     name: a.author.name,
     username: a.author.username,
     avatar: a.author.avatar,
+    isFollowed: a.author.isFollowed,
   },
   publishedAt: a.publishedAt || a.createdAt,
   readTime: a.readTime,

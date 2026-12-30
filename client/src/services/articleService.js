@@ -15,3 +15,8 @@ export const deleteArticle = (articleId) => api.delete(`/article/${articleId}`);
 
 export const followUser = (userId) => api.post(`/follow/${userId}/follow`);
 export const unfollowUser = (userId) => api.delete(`/follow/${userId}/unfollow`);
+export const blockUser = (userId) => api.post(`/user/${userId}/block`);
+export const unblockUser = (userId) => api.delete(`/user/${userId}/block`);
+
+// type: "article", "comment" or "user"
+export const sendReport = (type, id, reason) => api.post("/report", { type, id, reason });

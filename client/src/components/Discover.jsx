@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
+import FollowButton from "@/components/FollowButton";
 import TagLink from "@/components/TagLink";
 import UserAvatar from "@/components/UserAvatar";
 import { api } from "@/lib/api";
@@ -44,7 +45,7 @@ const usePopularTags = () =>
 const usePopularWriters = () => {
   const { user } = useSession();
   const { data = [] } = useQuery({
-    queryKey: ["popular-writers"],
+    queryKey: ["popular-writers", user?.id],
     queryFn: async () => (await api.get("/feed", { params: { sort: "trending", limit: 30 } })).data.map((a) => a.author),
     staleTime: 5 * 60 * 1000,
   });
@@ -72,14 +73,15 @@ export const PopularWriters = () => {
       <h2 id="popular-writers" className="px-4 text-base sm:px-6">Popular writers</h2>
       <ul className="mt-1">
         {writers.slice(0, 5).map((writer) => (
-          <li key={writer.id}>
-            <Link to={`/profile/${writer.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none sm:px-6">
+          <li key={writer.id} className="flex items-center pr-4 hover:bg-accent sm:pr-6">
+            <Link to={`/profile/${writer.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6">
               <UserAvatar user={writer} className="h-10 w-10" />
               <span className="min-w-0 leading-snug">
                 <span className="block truncate font-bold">{writer.name}</span>
                 <span className="block truncate text-muted-foreground">@{writer.username}</span>
               </span>
             </Link>
+            <FollowButton person={writer} className="h-11 shrink-0" />
           </li>
         ))}
       </ul>

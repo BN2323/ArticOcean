@@ -22,7 +22,7 @@ const MoreFromWriter = ({ author, isMine, exceptId }) => {
                   <TimeAgo date={publishedAt} />
                 </span>
               </span>
-              {image && <img src={image} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-lg border bg-muted object-cover" />}
+              {image && <img src={image} alt="" loading="lazy" className="aspect-[16/10] w-20 shrink-0 rounded-lg border bg-muted object-cover" />}
             </Link>
           </li>
         ))}

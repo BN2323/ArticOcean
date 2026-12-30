@@ -6,7 +6,9 @@ import ArticleActions from "@/components/ArticleActions";
 import ArticleMenu from "@/components/ArticleMenu";
 import Column from "@/components/Column";
 import Comments from "@/components/Comments";
+import FollowButton from "@/components/FollowButton";
 import MoreFromWriter from "@/components/MoreFromWriter";
+import ReportMenu from "@/components/ReportMenu";
 import StateMessage from "@/components/StateMessage";
 import TagLink from "@/components/TagLink";
 import TimeAgo from "@/components/TimeAgo";
@@ -95,7 +97,10 @@ const ArticleView = () => {
           {isMine ? (
             <ArticleMenu id={article.id} onDelete={removeArticle} />
           ) : (
-            <Button asChild variant="outline" size="sm"><Link to={profile}>View profile</Link></Button>
+            <>
+              <FollowButton person={author} className="h-11" />
+              <ReportMenu type="article" id={article.id} label="Article options" className="-ml-2 -mr-2" />
+            </>
           )}
         </div>
 
@@ -111,6 +116,12 @@ const ArticleView = () => {
           </ul>
         )}
         <ArticleActions article={article} className="mt-3" />
+        {author.bio && (
+          <section aria-labelledby="about-writer" className="mb-3 mt-4 rounded-xl bg-canvas p-4">
+            <h2 id="about-writer" className="text-base">About {author.name}</h2>
+            <p className="mt-1 line-clamp-4 whitespace-pre-line break-words text-muted-foreground">{author.bio}</p>
+          </section>
+        )}
       </article>
 
       <section id="comments" aria-label="Comments" className="scroll-mt-4 border-t px-4 py-5 sm:px-8">

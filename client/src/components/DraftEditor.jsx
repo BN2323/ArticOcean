@@ -76,7 +76,7 @@ const DraftEditor = ({ article, backupPrefix, onCreated }) => {
       {isPreview ? (
         <Panel as="article" className="p-5 sm:rounded-3xl sm:p-8">
           <h2 className="text-3xl leading-tight sm:text-4xl sm:leading-tight">{form.title || "Untitled"}</h2>
-          {form.thumbnail && <img src={form.thumbnail} alt="" className="mt-8 aspect-[16/9] w-full rounded-lg object-cover" />}
+          {form.thumbnail && <img src={form.thumbnail} alt="" className="mt-8 aspect-[16/10] w-full rounded-lg object-cover" />}
           <div className="article-body mt-8" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(form.content) }} />
         </Panel>
       ) : (
